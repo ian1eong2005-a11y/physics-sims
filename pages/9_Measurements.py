@@ -11,7 +11,7 @@ APPLETS = [
              "**Predict:** play all 13 objects. How many stars out of 26 can you get?",
              "Explore: find the prefix for 10⁻⁶ m. Name something about that size.",
              "Read the scale: get three metre-rule readings right in a row. Use Show me how only when stuck.",
-             "Which instrument? → thickness of a coin. Try every instrument. Which ones have the range? Which have the precision?",
+             "Which instrument? → thickness of ONE coin, then a stack of 20 coins, with the metre rule. Why does the stack work?",
              "Time for ONE swing versus 20 swings with the hand stopwatch: why does the percentage change so much?",
          ]),
 ]
