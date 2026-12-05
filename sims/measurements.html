@@ -3,19 +3,20 @@
 
 <header>
   <h1>Measuring Lab</h1>
-  <span class="lo">5086 · 1b–1e · prefixes, orders of magnitude, choosing an instrument</span>
+  <span class="lo">5086 · 1a–1e · prefixes, orders of magnitude, reading instruments, choosing an instrument</span>
 </header>
 
 <div class="wrap">
   <div class="stage">
-    <canvas id="c" width="900" height="500" aria-label="Scale ladder or instrument ranges"></canvas>
+    <canvas id="c" width="900" height="500" aria-label="Scale ladder, a magnified instrument scale, or instrument ranges"></canvas>
     <p class="notice" id="notice"></p>
   </div>
   <div class="panel">
     <div class="ctl">
       <span class="lbl">Mode</span>
-      <div class="seg" id="modeSeg">
+      <div class="seg three" id="modeSeg">
         <button data-v="scale" aria-pressed="true">Scale of things</button>
+        <button data-v="read" aria-pressed="false">Read the scale</button>
         <button data-v="inst" aria-pressed="false">Which instrument?</button>
       </div>
     </div>
@@ -32,6 +33,26 @@
       <div class="ctl">
         <label class="check"><input type="checkbox" id="showPrefix" checked> Show prefix names on the ladder</label>
       </div>
+    </div>
+
+    <div id="readCtl" class="hide" style="display:flex;flex-direction:column;gap:14px">
+      <div class="ctl">
+        <span class="lbl">Instrument</span>
+        <div class="seg three" id="tool">
+          <button data-v="rule" aria-pressed="true">metre rule</button><button data-v="vern" aria-pressed="false">vernier calipers</button><button data-v="micro" aria-pressed="false">micrometer</button>
+        </div>
+      </div>
+      <div class="read" data-layer="readout">
+        <div><small>Smallest division</small><span id="rPrec">–</span></div>
+        <div><small>Range</small><span id="rRange">–</span></div>
+      </div>
+      <div class="ctl">
+        <label for="ans">Your reading</label>
+        <div class="row"><input type="number" id="ans" step="any" inputmode="decimal" style="flex:1;min-width:0;font:inherit;padding:6px 8px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--fg)"><span class="val" id="ansU">cm</span></div>
+      </div>
+      <div class="buttons"><button class="btn primary" id="check">Check</button><button class="btn" id="how">Show me how</button></div>
+      <div class="fb" id="rfb">Read the magnified scale, type your reading and press Check.</div>
+      <div class="buttons"><button class="btn" id="newObj">New object</button></div>
     </div>
 
     <div id="instCtl" class="hide">
@@ -54,7 +75,9 @@ window.SIM_LAYERS=[
   {id:'prefix',label:'Prefix names on the ladder',modes:['scale'],simple:['scale'],input:'showPrefix'},
   {id:'objects',label:'Small objects along the ladder',modes:['scale']},
   {id:'size',label:'Size of the object (standard form and prefix)',modes:['scale'],simple:['scale']},
-  {id:'readout',label:'Readout box',modes:['scale']},
+  {id:'readout',label:'Readout box',modes:['scale','read']},
+  {id:'zoom',label:'Magnified view of the scale',modes:['read'],simple:['read']},
+  {id:'names',label:'Names of the parts (jaws, sleeve, thimble…)',modes:['read']},
   {id:'labels',label:'"% of reading" and "out of range" labels',modes:['inst'],simple:['inst']},
   {id:'fb',label:'Feedback box',modes:['inst'],simple:['inst']},
   {id:'text',label:'Explanation at the top'},
@@ -71,7 +94,9 @@ const OBJECTS=[
   [1e-4,'width of a hair','〰'],[5e-4,'grain of sand','⏳'],[4e-3,'ant','🐜'],[2.4e-2,'coin','🪙'],[0.18,'pencil','✏'],
   [1.7,'person','🧍'],[12,'bus','🚌'],[100,'football field','🏟'],[5e4,'Singapore (east–west)','🏝'],[1.3e7,'Earth (diameter)','🌍']];
 const PREFIX=[[-9,'nano','n'],[-6,'micro','μ'],[-3,'milli','m'],[-2,'centi','c'],[-1,'deci','d'],[0,'',''],[3,'kilo','k'],[6,'mega','M'],[9,'giga','G'],[12,'tera','T']];
-function fmtStd(x){ const e=Math.floor(Math.log10(x)+1e-9); const m=x/10**e; return `${m.toFixed(m<9.95?1:0)} × 10^${e} m`; }
+const SUP={'-':'⁻','0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹'};
+const pow=e=>'10'+String(e).split('').map(c=>SUP[c]).join('');
+function fmtStd(x){ const e=Math.floor(Math.log10(x)+1e-9); const m=x/10**e; return `${m.toFixed(m<9.95?1:0)} × ${pow(e)} m`; }
 function fmtPre(x){ const e=Math.log10(x)+1e-9; let best=PREFIX[0]; for (const p of PREFIX){ if (p[0]<=e) best=p; }
   const v=x/10**best[0]; return `${+v.toPrecision(3)} ${best[2]}m`; }
 function drawScale(){
@@ -83,8 +108,8 @@ function drawScale(){
   ctx.strokeStyle=line; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(lx,ly); ctx.lineTo(lx+lw,ly); ctx.stroke(); ctx.lineWidth=1;
   ctx.font='11px IBM Plex Mono, monospace'; ctx.textAlign='center';
   for (let ee=-10; ee<=7; ee++){ const xx=X(ee); ctx.strokeStyle=line; ctx.beginPath(); ctx.moveTo(xx,ly-6); ctx.lineTo(xx,ly+6); ctx.stroke();
-    ctx.fillStyle=muted; ctx.font='11px IBM Plex Mono, monospace'; ctx.fillText('10^'+ee, xx, ly+22);
-    const p=PREFIX.find(q=>q[0]===ee); if (p && $('showPrefix').checked){ ctx.fillStyle=acc; ctx.font='600 11px IBM Plex Sans, sans-serif'; ctx.fillText(p[1]?`${p[1]} (${p[2]}m)`:'metre (m)', xx, ly+40); } }
+    ctx.fillStyle=muted; ctx.font='13px IBM Plex Sans, sans-serif'; ctx.fillText(pow(ee), xx, ly+24);
+    const p=PREFIX.find(q=>q[0]===ee); if (p && $('showPrefix').checked){ ctx.fillStyle=acc; ctx.font='600 13px IBM Plex Sans, sans-serif'; ctx.fillText(p[1]?`${p[1]} (${p[2]}m)`:'metre (m)', xx, ly+(ee===-2||ee===0?66:46)); } }
   ctx.font='22px system-ui, sans-serif';
   if (layer('objects')) OBJECTS.forEach(([s,name,ic],i)=>{ const xx=X(Math.log10(s)); const up= i%2? 40:70; ctx.globalAlpha=.55; ctx.fillText(ic, xx, ly-up); ctx.globalAlpha=1; ctx.strokeStyle=line; ctx.beginPath(); ctx.moveTo(xx,ly-up+6); ctx.lineTo(xx,ly-8); ctx.stroke(); });
   const cx=X(e); ctx.strokeStyle=acc; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(cx,ly-110); ctx.lineTo(cx,ly); ctx.stroke(); ctx.lineWidth=1;
@@ -96,6 +121,133 @@ function drawScale(){
   ctx.textAlign='left'; ctx.fillStyle=fg; ctx.font='600 13px IBM Plex Sans, sans-serif'; if (layer('text')) ctx.fillText('Each step to the right is 10 times bigger. The ladder covers 17 powers of ten, from an atom to the Earth.', 40, 30);
   $('expV').textContent=fmtPre(x); $('rStd').textContent=fmtStd(x); $('rPre').textContent=fmtPre(x);
 }
+
+// ---------- Read the scale ----------
+const TOOLS={
+  rule:{unit:'cm', prec:'0.1 cm', range:'0–100 cm', step:0.1, dp:1},
+  vern:{unit:'cm', prec:'0.01 cm', range:'0–15 cm', step:0.01, dp:2},
+  micro:{unit:'mm', prec:'0.01 mm', range:'0–25 mm', step:0.01, dp:2}};
+const INK='#1d2430', STEEL='#cfd6de', STEEL2='#e6eaef', WOOD='#f3e3b3', OBJ='#8fc1a0';
+let tool='rule', val={}, revealed=false;
+const ri=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+function newObj(){
+  val.rule=ri(30,140)/10;                                   // cm, to the nearest mm
+  val.vern=(ri(10,59)*10+ri(1,9))/100;                      // cm: main scale mm + vernier line 1–9
+  val.micro=(ri(1,9)*100+(Math.random()<.5?50:0)+ri(8,44))/100; // mm: whole mm, maybe a half, thimble 8–44 (never right at a sleeve mark)
+  revealed=false; $('ans').value=''; $('rfb').className='fb'; $('rfb').textContent='Read the magnified scale, type your reading and press Check.'; }
+const fmtV=()=>val[tool].toFixed(TOOLS[tool].dp)+' '+TOOLS[tool].unit;
+function tick(x,y1,y2,w){ ctx.lineWidth=w||1; ctx.beginPath(); ctx.moveTo(x,y1); ctx.lineTo(x,y2); ctx.stroke(); ctx.lineWidth=1; }
+function zoomLink(x1,y1,x2,y2,Z,acc){ ctx.strokeStyle=acc; ctx.lineWidth=1.5; ctx.setLineDash([5,4]); ctx.strokeRect(x1,y1,x2-x1,y2-y1);
+  ctx.globalAlpha=.5; ctx.beginPath(); ctx.moveTo(x1,y2); ctx.lineTo(Z.x,Z.y); ctx.moveTo(x2,y2); ctx.lineTo(Z.x+Z.w,Z.y); ctx.stroke(); ctx.globalAlpha=1; ctx.setLineDash([]); ctx.lineWidth=1; }
+function txt(s,x,y,font,col,align){ ctx.font=font; ctx.fillStyle=col; ctx.textAlign=align||'left'; ctx.fillText(s,x,y); }
+function tag(s,x,y,align){ ctx.font='13px IBM Plex Sans, sans-serif'; const w=ctx.measureText(s).width, a=align||'center', x1=a==='center'?x-w/2:a==='right'?x-w:x;
+  ctx.fillStyle=css('--panel'); ctx.fillRect(x1-3,y-12,w+6,16); txt(s,x,y,'13px IBM Plex Sans, sans-serif',css('--muted'),a); }
+function drawRead(){
+  const W=cv.width,H=cv.height, fg=css('--fg'),muted=css('--muted'),line=css('--line'),acc=css('--accent'),good=css('--good'),panel=css('--panel'),bg=css('--bg');
+  ctx.clearRect(0,0,W,H);
+  const Z={x:60,y:226,w:780,h:266}, zoom=layer('zoom'), names=layer('names'), B='IBM Plex Sans, sans-serif';
+  const v=val[tool];
+  if (zoom){ ctx.fillStyle=bg; ctx.fillRect(Z.x,Z.y,Z.w,Z.h); ctx.strokeStyle=line; ctx.strokeRect(Z.x,Z.y,Z.w,Z.h); }
+  const inZoom=fn=>{ if(!zoom) return; ctx.save(); ctx.beginPath(); ctx.rect(Z.x+1,Z.y+1,Z.w-2,Z.h-2); ctx.clip(); fn(); ctx.restore(); if (zoom) txt('Magnified view', Z.x+10, Z.y+20, '600 13px '+B, muted); };
+  if (tool==='rule'){
+    if (layer('text')) txt('Part of a metre rule. Where does the tip of the pencil line up? Smallest division: 1 mm = 0.1 cm.', 30, 30, '600 13px '+B, fg);
+    const x0=70, pc=50, X=c=>x0+c*pc;
+    ctx.fillStyle=WOOD; ctx.fillRect(x0-14,120,15.6*pc,40); ctx.strokeStyle=INK; ctx.strokeRect(x0-14,120,15.6*pc,40);
+    for (let mm=0; mm<=152; mm++){ tick(X(mm/10),120,120+(mm%10===0?14:mm%5===0?10:6)); }
+    for (let c=0;c<=15;c++) txt(String(c), X(c), 152, '13px '+B, INK, 'center');
+    const pencil=(xe,yc,h,tipL)=>{ ctx.fillStyle='#f2b134'; ctx.fillRect(x0,yc-h/2,xe-tipL-x0,h); ctx.strokeStyle=INK; ctx.strokeRect(x0,yc-h/2,xe-tipL-x0,h);
+      ctx.fillStyle='#e8c79a'; ctx.beginPath(); ctx.moveTo(xe-tipL,yc-h/2); ctx.lineTo(xe,yc); ctx.lineTo(xe-tipL,yc+h/2); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle=INK; ctx.beginPath(); ctx.moveTo(xe-tipL*0.3,yc-h*0.15); ctx.lineTo(xe,yc); ctx.lineTo(xe-tipL*0.3,yc+h*0.15); ctx.closePath(); ctx.fill(); };
+    pencil(X(v),103,24,26);
+    if (zoom) zoomLink(X(v-1.5),84,X(v+1.5),166,Z,acc);
+    if (names){ tag('pencil (one end at 0)', x0+8, 84, 'left'); tag('metre rule', x0-10, 184, 'left'); }
+    if (zoom){
+      const zc=Z.w/3, ZX=c=>Z.x+(c-(v-1.5))*zc;
+      inZoom(()=>{ ctx.fillStyle=WOOD; ctx.fillRect(Z.x,332,Z.w,72); ctx.strokeStyle=INK; ctx.strokeRect(Z.x-2,332,Z.w+4,72);
+        for (let mm=Math.floor((v-1.6)*10); mm<=Math.ceil((v+1.6)*10); mm++){ if (mm<0) continue; tick(ZX(mm/10),332,332+(mm%10===0?40:mm%5===0?28:18),mm%10===0?2:1.2); if (mm%10===0 && ZX(mm/10)>Z.x+16 && ZX(mm/10)<Z.x+Z.w-40) txt(String(mm/10), ZX(mm/10), 394, '700 18px '+B, INK, 'center'); }
+        txt('cm', Z.x+Z.w-14, 394, '600 14px '+B, INK, 'right');
+        pencil(ZX(v),296,52,96);
+        if (revealed){ ctx.strokeStyle=acc; ctx.lineWidth=2; tick(ZX(v),262,410,2);
+          txt(`The tip lines up with the mark ${Math.round(v*10)%10} mm after ${Math.floor(v+1e-9)} cm.`, Z.x+20, 440, '14px '+B, fg);
+          txt(`Reading = ${v.toFixed(1)} cm  (to the nearest 0.1 cm, the smallest division)`, Z.x+20, 466, '600 14px '+B, acc); } }); }
+  }
+  else if (tool==='vern'){
+    if (layer('text')) txt('Vernier calipers holding a small block. Read the main scale, then add the vernier. Precision 0.01 cm (0.1 mm).', 30, 30, '600 13px '+B, fg);
+    const vi=Math.round(v*100), M=Math.floor(vi/10), k=vi%10, vmm=vi/10;     // M in mm, k = vernier line
+    const x0=130, pc=58, X=mm=>x0+mm/10*pc, xs=X(vmm);
+    // beam with main scale
+    ctx.fillStyle=STEEL; ctx.strokeStyle=INK; ctx.fillRect(100,100,710,30); ctx.strokeRect(100,100,710,30);
+    for (let mm=0; mm<=115; mm++) tick(X(mm),130,130-(mm%10===0?10:mm%5===0?7:4));
+    for (let c=0;c<=11;c++) txt(String(c), X(c*10), 116, '13px '+B, INK, 'center');
+    // fixed jaw (inner face at 0) and sliding jaw (inner face at the vernier 0)
+    ctx.fillStyle=STEEL; ctx.beginPath(); ctx.moveTo(100,100); ctx.lineTo(x0,100); ctx.lineTo(x0,212); ctx.lineTo(112,212); ctx.lineTo(100,130); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x0-12,100); ctx.lineTo(x0-12,74); ctx.lineTo(x0,74); ctx.lineTo(x0,100); ctx.fill(); ctx.stroke();
+    ctx.fillStyle=STEEL2; ctx.beginPath(); ctx.moveTo(xs,152); ctx.lineTo(xs,212); ctx.lineTo(xs+18,212); ctx.lineTo(xs+30,152); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillRect(xs,128,0.9*pc+22,24); ctx.strokeRect(xs,128,0.9*pc+22,24);
+    for (let j=0;j<=10;j++) tick(xs+j*0.09*pc,128,128+(j%5===0?9:5));
+    ctx.beginPath(); ctx.moveTo(xs,100); ctx.lineTo(xs,74); ctx.lineTo(xs+12,74); ctx.lineTo(xs+12,100); ctx.fill(); ctx.stroke();
+    ctx.fillStyle=OBJ; ctx.fillRect(x0,166,xs-x0,40); ctx.strokeRect(x0,166,xs-x0,40);
+    if (zoom) zoomLink(X(vmm-5),94,X(vmm+13.5),158,Z,acc);
+    if (names){ txt('object', (x0+xs)/2, 191, '13px '+B, INK, 'center'); tag('main scale', 790, 92, 'right'); tag('vernier scale', X(vmm+13.5)+8, 147, 'left'); tag('jaws', 94, 190, 'right'); }
+    if (zoom){
+      const ws=vmm-5, pm=40, ZX=mm=>Z.x+(mm-ws)*pm;
+      inZoom(()=>{ ctx.fillStyle=STEEL; ctx.fillRect(Z.x,262,Z.w,70); ctx.strokeStyle=INK; ctx.strokeRect(Z.x-2,262,Z.w+4,70);
+        for (let mm=Math.max(0,Math.floor(ws)); mm<=ws+20; mm++){ const hl=revealed&&(mm===M||mm===M+k); ctx.strokeStyle=hl?(mm===M?acc:good):INK; tick(ZX(mm),332,332-(mm%10===0?34:mm%5===0?24:16),hl?3:(mm%10===0?2:1.2)); if (mm%10===0 && ZX(mm)>Z.x+16 && ZX(mm)<Z.x+Z.w-16) txt(String(mm/10), ZX(mm), 288, '700 18px '+B, INK, 'center'); }
+        ctx.fillStyle=STEEL2; ctx.fillRect(ZX(vmm)-30,332,9*pm+60,70); ctx.strokeStyle=INK; ctx.strokeRect(ZX(vmm)-30,332,9*pm+60,70);
+        for (let j=0;j<=10;j++){ const hl=revealed&&j===k; ctx.strokeStyle=hl?good:INK; tick(ZX(vmm+0.9*j),332,332+(j%5===0?30:20),hl?3:1.5); txt(String(j), ZX(vmm+0.9*j), 382, (hl?'700 ':'')+'14px '+B, hl?good:INK, 'center'); }
+        if (names){ txt('main scale (cm)', Z.x+Z.w-12, 250, '600 13px '+B, muted, 'right'); txt('vernier scale', ZX(vmm)-40, 372, '600 13px '+B, muted, 'right'); }
+        if (revealed){ const mc=(M/10).toFixed(1);
+          txt(`1. The vernier 0 is just past ${mc} cm on the main scale (blue mark): main scale reading = ${mc} cm.`, Z.x+20, 424, '14px '+B, fg);
+          txt(`2. Vernier line ${k} lines up best with a main scale mark (green): add ${k} × 0.01 cm = ${(k/100).toFixed(2)} cm.`, Z.x+20, 448, '14px '+B, fg);
+          txt(`3. Reading = ${mc} + ${(k/100).toFixed(2)} = ${v.toFixed(2)} cm`, Z.x+20, 474, '600 14px '+B, acc); } }); }
+  }
+  else {
+    if (layer('text')) txt('A micrometer screw gauge holding a thin block. Read the sleeve, then add the thimble. Precision 0.01 mm.', 30, 30, '600 13px '+B, fg);
+    const di=Math.round(v*100), whole=Math.floor(di/100), half=(di%100)>=50, T=di%50, sleeve=whole+(half?0.5:0);
+    const pm=12, xa=200, xg=xa+v*pm, te=460+v*pm, cy=128;
+    ctx.strokeStyle='#7d8794'; ctx.lineWidth=22; ctx.lineCap='round'; ctx.beginPath(); ctx.moveTo(186,150); ctx.lineTo(186,196); ctx.lineTo(430,196); ctx.lineTo(430,150); ctx.stroke(); ctx.lineWidth=1; ctx.lineCap='butt';
+    ctx.strokeStyle=INK; ctx.fillStyle=STEEL; ctx.fillRect(170,108,xa-170,40); ctx.strokeRect(170,108,xa-170,40);
+    ctx.fillRect(xg,118,440-xg,20); ctx.strokeRect(xg,118,440-xg,20);
+    ctx.fillStyle=OBJ; ctx.fillRect(xa,cy-17,xg-xa,34); ctx.strokeRect(xa,cy-17,xg-xa,34);
+    ctx.fillStyle=STEEL2; ctx.fillRect(420,112,te-420,32); ctx.strokeRect(420,112,te-420,32); tick(420,cy,cy); ctx.beginPath(); ctx.moveTo(420,cy); ctx.lineTo(te,cy); ctx.stroke();
+    for (let m=0;m<=v;m+=0.5) tick(460+m*pm, cy, cy+(m%1?4:-6));
+    ctx.fillStyle=STEEL; ctx.fillRect(te,102,130,52); ctx.strokeRect(te,102,130,52); ctx.fillRect(te+130,110,34,36); ctx.strokeRect(te+130,110,34,36);
+    for (let j=1;j<8;j++) tick(te+130+j*4.25,110,146);
+    if (zoom) zoomLink(te-6*pm,96,te+40,160,Z,acc);
+    if (names){ tag('anvil', 185, 98); tag('spindle', (xg+420)/2, 110); tag('block', (xa+xg)/2, 168); tag('sleeve', 424, 172, 'left'); tag('thimble', te+100, 94); tag('frame', 300, 224); }
+    if (zoom){
+      const pz=80, Xe=Z.x+470, ZX=m=>Xe-(v-m)*pz, ty=350;
+      inZoom(()=>{ const sx=Math.max(Z.x,ZX(-0.6)); ctx.fillStyle=STEEL2; ctx.fillRect(sx,318,Xe-sx,64); ctx.strokeStyle=INK; ctx.strokeRect(sx,318,Xe-sx+2,64);
+        ctx.lineWidth=1.5; ctx.beginPath(); ctx.moveTo(sx,ty); ctx.lineTo(Xe,ty); ctx.stroke(); ctx.lineWidth=1;
+        for (let h=Math.max(0,Math.ceil((v-6.2)*2)); h<=Math.floor(v*2); h++){ const m=h/2, x=ZX(m), isHalf=h%2===1, hl=revealed&&Math.abs(m-sleeve)<1e-9;
+          ctx.strokeStyle=hl?acc:INK; tick(x, ty, isHalf? ty+16 : ty-(m%5===0?28:20), hl?3:1.5);
+          if (!isHalf && m%5===0) txt(String(m), x, ty-34, '700 16px '+B, INK, 'center'); }
+        ctx.fillStyle=STEEL; ctx.fillRect(Xe,272,240,156); ctx.strokeStyle=INK; ctx.strokeRect(Xe,272,240,156);
+        ctx.fillStyle='rgba(0,0,0,.08)'; ctx.fillRect(Xe,272,10,156);
+        for (let j=-5;j<=5;j++){ const n=((T+j)%50+50)%50, y=ty-j*14, hl=revealed&&j===0; ctx.strokeStyle=hl?good:INK; ctx.lineWidth=hl?3:1.3; ctx.beginPath(); ctx.moveTo(Xe,y); ctx.lineTo(Xe+(n%5===0?30:18),y); ctx.stroke(); ctx.lineWidth=1;
+          if (n%5===0) txt(String(n), Xe+36, y+5, '700 14px '+B, INK); if (hl && n%5!==0) txt('← '+n, Xe+62, y+5, '700 14px '+B, good); }
+        if (names){ txt('sleeve (the long line along it is the datum line)', Math.max(Z.x+12,Math.min(sx,Xe-345)), 402, '600 13px '+B, muted); txt('thimble', Xe+150, ty+5, '600 13px '+B, INK); }
+        if (revealed){
+          txt(`1. Sleeve: the last mark showing is ${sleeve.toFixed(1)} mm${half?' (a half-mm mark below the line adds 0.5 mm)':''}.`, Z.x+20, 452, '14px '+B, fg);
+          txt(`2. Thimble: line ${T} is on the datum line, so add ${(T/100).toFixed(2)} mm.  Reading = ${sleeve.toFixed(1)} + ${(T/100).toFixed(2)} = ${v.toFixed(2)} mm`, Z.x+20, 476, '600 14px '+B, acc); } }); }
+  }
+  const t=TOOLS[tool]; $('rPrec').textContent=t.prec; $('rRange').textContent=t.range; $('ansU').textContent=t.unit;
+}
+function check(){ const x=parseFloat(String($('ans').value).replace(',','.')), v=val[tool], t=TOOLS[tool], el=$('rfb');
+  if (!isFinite(x)){ el.className='fb bad'; el.textContent='Type your reading as a number first.'; return; }
+  if (Math.abs(x-v)<t.step/2+1e-9){ revealed=true; el.className='fb ok'; el.innerHTML=`<b>Correct: ${fmtV()}.</b> The working is on the magnified view. Press New object to try another.`; draw(); return; }
+  let h='Look again at the magnified view.';
+  if (tool==='rule'){ if (Math.abs(x-v*10)<0.6) h='That looks like millimetres. Give the reading in cm (10 mm = 1 cm).'; else if (Math.abs(x-v)<0.35) h='Close. Count the small 1 mm marks after the last whole cm.'; }
+  else if (tool==='vern'){ const vi=Math.round(v*100), mc=Math.floor(vi/10)/10;
+    if (Math.abs(x-mc)<1e-6) h='That is the main scale reading only. Now find the vernier line that lines up best and add it in 0.01 cm.';
+    else if (Math.abs(x-v*10)<0.06) h='That looks like millimetres. The box wants cm.';
+    else if (Math.abs(x-v)<0.1) h='Check the main scale first (the mark just before the vernier 0), then which vernier line lines up best.'; }
+  else { const di=Math.round(v*100), half=(di%100)>=50, sl=Math.floor(di/50)/2;
+    if (half && Math.abs(x-(v-0.5))<0.005) h='You missed the half-millimetre mark below the datum line: it adds 0.5 mm.';
+    else if (!half && Math.abs(x-(v+0.5))<0.005) h='No half-mm mark shows after the last whole mm, so do not add 0.5 mm.';
+    else if (Math.abs(x-sl)<1e-6) h='That is the sleeve reading only. Add the thimble line that is on the datum line, in 0.01 mm.';
+    else if (Math.abs(x-v/10)<0.002) h='Micrometer readings are given in mm.'; }
+  el.className='fb bad'; el.innerHTML=`<b>Not yet.</b> ${h} Try again, or press Show me how.`; }
 
 // ---------- Which instrument ----------
 const TASKS=[
@@ -131,29 +283,36 @@ function drawInst(){
   const lx=200, lw=W-260, minE= kind==='length'?-5:-3, maxE= kind==='length'?1:4;
   const X=v=>lx+(Math.log10(v)-minE)/(maxE-minE)*lw;
   ctx.fillStyle=fg; ctx.font='600 15px Bricolage Grotesque, sans-serif'; ctx.textAlign='left'; ctx.fillText(`Measuring: ${t.name}  (about ${fmt(t.v,kind)})`, 30, 30);
-  ctx.fillStyle=muted; ctx.font='12px IBM Plex Sans, sans-serif'; if (layer('text')) ctx.fillText('Each bar is the range of one instrument. The dark block shows its smallest division as a fraction of the reading.', 30, 50);
+  ctx.fillStyle=muted; ctx.font='13px IBM Plex Sans, sans-serif'; if (layer('text')) ctx.fillText('Each bar is the range of one instrument. The dark block shows its smallest division as a fraction of the reading.', 30, 50);
   const rows=INST.filter(i=>i.kind===kind); const y0=90, dy=(H-150)/rows.length;
-  ctx.strokeStyle=line; ctx.beginPath(); ctx.moveTo(lx,H-40); ctx.lineTo(lx+lw,H-40); ctx.stroke(); ctx.font='11px IBM Plex Mono, monospace'; ctx.textAlign='center'; ctx.fillStyle=muted;
+  ctx.strokeStyle=line; ctx.beginPath(); ctx.moveTo(lx,H-40); ctx.lineTo(lx+lw,H-40); ctx.stroke(); ctx.font='13px IBM Plex Mono, monospace'; ctx.textAlign='center'; ctx.fillStyle=muted;
   for (let e=minE;e<=maxE;e++){ const xx=X(10**e); ctx.beginPath(); ctx.moveTo(xx,H-45); ctx.lineTo(xx,H-35); ctx.stroke(); ctx.fillText(fmt(10**e,kind), xx, H-20); }
-  const tx=X(t.v); ctx.strokeStyle=acc; ctx.setLineDash([5,4]); ctx.beginPath(); ctx.moveTo(tx,70); ctx.lineTo(tx,H-40); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle=acc; ctx.font='600 12px IBM Plex Sans, sans-serif'; ctx.fillText('reading', tx, 66);
+  const tx=X(t.v); ctx.strokeStyle=acc; ctx.setLineDash([5,4]); ctx.beginPath(); ctx.moveTo(tx,70); ctx.lineTo(tx,H-40); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle=acc; ctx.font='600 13px IBM Plex Sans, sans-serif'; ctx.fillText('reading', tx, 66);
   rows.forEach((it,i)=>{ const y=y0+i*dy+dy/2; const idx=INST.indexOf(it); const sel=idx===pick;
     const inRange=t.v>=it.lo&&t.v<=it.hi, pct=it.prec/t.v*100;
     ctx.fillStyle=sel?(inRange&&pct<=1?good:hot):line; ctx.globalAlpha=sel?.9:.6; ctx.fillRect(X(Math.max(it.lo,10**minE)), y-12, X(Math.min(it.hi,10**maxE))-X(Math.max(it.lo,10**minE)), 24); ctx.globalAlpha=1;
     ctx.fillStyle=fg; ctx.textAlign='right'; ctx.font=(sel?'600 ':'')+'13px IBM Plex Sans, sans-serif'; ctx.fillText(it.name, lx-10, y+4);
-    if (inRange){ const w=Math.max(2, Math.min(220, pct/100*220)); ctx.fillStyle=fg; ctx.fillRect(tx-w/2, y-4, w, 8); ctx.textAlign='left'; ctx.fillStyle=muted; ctx.font='11px IBM Plex Mono, monospace'; if (layer('labels')) ctx.fillText(`${pct<0.1?pct.toFixed(2):pct.toFixed(1)}% of reading`, Math.min(W-130,tx+w/2+6), y+4); }
-    else if (layer('labels')){ ctx.textAlign='left'; ctx.fillStyle=hot; ctx.font='11px IBM Plex Sans, sans-serif'; ctx.fillText('out of range', Math.min(W-90, X(Math.min(it.hi,10**maxE))+6), y+4); }
+    if (inRange){ const w=Math.max(2, Math.min(220, pct/100*220)); ctx.fillStyle=fg; ctx.fillRect(tx-w/2, y-4, w, 8); ctx.textAlign='left'; ctx.fillStyle=muted; ctx.font='13px IBM Plex Mono, monospace'; if (layer('labels')) ctx.fillText(`${pct<0.1?pct.toFixed(2):pct.toFixed(1)}% of reading`, Math.min(W-150,tx+w/2+6), y+4); }
+    else if (layer('labels')){ ctx.textAlign='left'; ctx.fillStyle=hot; ctx.font='13px IBM Plex Sans, sans-serif'; ctx.fillText('out of range', Math.min(W-100, X(Math.min(it.hi,10**maxE))+6), y+4); }
   });
 }
 
-function draw(){ if (mode==='scale') drawScale(); else drawInst(); }
-function notice(){ $('notice').innerHTML = mode==='scale'
-  ? '<b>What to notice.</b> A prefix is a power of ten with a name: 1 km = 10<sup>3</sup> m, 1 mm = 10<sup>-3</sup> m, 1 μm = 10<sup>-6</sup> m, 1 nm = 10<sup>-9</sup> m. Moving the slider by one step multiplies the size by 10.'
-  : '<b>What to notice.</b> Two things decide the instrument: the reading must be inside its <b>range</b>, and its smallest division should be small compared with the reading (its <b>precision</b>). A metre rule can reach a coin, but 1 mm on a 2 mm coin is half the reading.'; }
-$('modeSeg').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; mode=b.dataset.v; [...$('modeSeg').children].forEach(x=>x.setAttribute('aria-pressed',x===b)); $('scaleCtl').classList.toggle('hide',mode!=='scale'); $('instCtl').classList.toggle('hide',mode!=='inst'); notice(); draw(); });
+function draw(){ if (mode==='scale') drawScale(); else if (mode==='read') drawRead(); else drawInst(); }
+const NOTES={
+  scale:'<b>What to notice.</b> A prefix is a power of ten with a name: 1 km = 10<sup>3</sup> m, 1 mm = 10<sup>-3</sup> m, 1 μm = 10<sup>-6</sup> m, 1 nm = 10<sup>-9</sup> m. Moving the slider by one step multiplies the size by 10.',
+  read:'<b>What to notice.</b> Every instrument has a smallest division: its <b>precision</b>. Metre rule 0.1 cm, vernier calipers 0.01 cm, micrometer 0.01 mm. Read the main scale first, then add the fine scale (the vernier line that lines up, or the thimble line on the datum line). Always write the unit.',
+  inst:'<b>What to notice.</b> Two things decide the instrument: the reading must be inside its <b>range</b>, and its smallest division should be small compared with the reading (its <b>precision</b>). A metre rule can reach a coin, but 1 mm on a 2 mm coin is half the reading.'};
+function notice(){ $('notice').innerHTML=NOTES[mode]; }
+$('modeSeg').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; mode=b.dataset.v; [...$('modeSeg').children].forEach(x=>x.setAttribute('aria-pressed',x===b)); $('scaleCtl').classList.toggle('hide',mode!=='scale'); $('readCtl').classList.toggle('hide',mode!=='read'); $('instCtl').classList.toggle('hide',mode!=='inst'); notice(); draw(); });
+$('tool').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; tool=b.dataset.v; [...$('tool').children].forEach(x=>x.setAttribute('aria-pressed',x===b)); revealed=false; $('ans').value=''; $('rfb').className='fb'; $('rfb').textContent='Read the magnified scale, type your reading and press Check.'; draw(); });
+$('check').addEventListener('click',check);
+$('ans').addEventListener('keydown',e=>{ if (e.key==='Enter') check(); });
+$('how').addEventListener('click',()=>{ revealed=true; $('rfb').className='fb'; $('rfb').textContent='The working is on the magnified view. Press New object and try one on your own.'; draw(); });
+$('newObj').addEventListener('click',()=>{ newObj(); draw(); });
 $('exp').addEventListener('input',draw); $('showPrefix').addEventListener('change',draw);
 TASKS.forEach((t,i)=>{ const o=document.createElement('option'); o.value=i; o.textContent=t.name; $('task').appendChild(o); });
 $('task').addEventListener('change',()=>{ pick=null; fillInst(); $('fb').className='fb'; $('fb').textContent='Choose an instrument to check its range and precision.'; draw(); });
 window.addEventListener('simlayers', draw);
-fillInst(); notice(); draw();
+newObj(); fillInst(); notice(); draw();
 })();
 </script>

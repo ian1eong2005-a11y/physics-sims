@@ -5,12 +5,12 @@ from quizzes.em_spectrum import QUESTIONS
 
 APPLETS = [
     dict(name="EM Spectrum Explorer", file="em-spectrum", height=820,
-         blurb="Slide along the spectrum or click a band. The card shows the wavelength range, the uses the syllabus lists, and the hazard. The race shows every region travelling at the same speed in a vacuum.",
+         blurb="Four modes. **Spectrum**: slide from radio to gamma and watch the wave shorten while the frequency and energy rise, with pictures of the uses and the hazard. **Speed race**: all seven regions cross a vacuum together. **Order it**: drag the regions into order. **Which region?**: match each use or hazard to its region.",
          tasks=[
-             "**Predict:** which end of the spectrum is more dangerous? Slide across and read the hazard lines to test your idea.",
-             "Watch the speed race for a while. Does any wave get ahead? What is the only difference between the three waves?",
-             "Tick **Hide names**. Press *Random region* and work out which region it is from the uses alone. Then untick to check.",
-             "Find the two regions whose hazard is heating, and the three that are ionising. What do the ionising ones have in common?",
+             "**Predict:** which end of the spectrum is more dangerous? Slide across in Spectrum mode and read the hazard pictures to test your idea.",
+             "Speed race: does any wave get ahead? When they reach the finish, which counter climbs fastest, and why?",
+             "Order it: sort the seven regions by wavelength, then by frequency. What do you notice about the two orders?",
+             "Find the two regions whose hazard is heating, and the three that are ionising. What do the ionising ones have in common? Then score five in a row in Which region?",
          ]),
 ]
 

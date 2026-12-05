@@ -1,0 +1,428 @@
+<title>Acids and Alkalis Lab</title>
+<meta charset="utf-8">
+<style>
+.seg.modes button{font-size:.8rem}
+</style>
+
+<header>
+  <h1>Acids and Alkalis Lab</h1>
+  <span class="lo">2021 LSS · Ch 11 · indicators and pH, neutralisation, acids with metals and carbonates (G3), electroplating (G3)</span>
+</header>
+
+<div class="wrap">
+  <div class="stage">
+    <canvas id="c" width="900" height="600" aria-label="Test tubes of solutions with indicators, a neutralisation with a pH graph, acids reacting with metals and carbonates, or electroplating a key with copper"></canvas>
+    <p class="notice" id="notice"></p>
+  </div>
+  <div class="panel">
+    <div class="ctl">
+      <span class="lbl">Mode</span>
+      <div class="seg modes" id="modeSeg">
+        <button data-v="ind" aria-pressed="true">Indicators</button>
+        <button data-v="neut" aria-pressed="false">Neutralisation</button>
+        <button data-v="metal" aria-pressed="false">(G3) Metals and carbonates</button>
+        <button data-v="plate" aria-pressed="false">(G3) Electroplating</button>
+      </div>
+    </div>
+
+    <div id="iCtl" style="display:flex;flex-direction:column;gap:12px">
+      <div class="ctl">
+        <span class="lbl">Indicator</span>
+        <div class="seg" id="indSeg">
+          <button data-v="red" aria-pressed="false">Red litmus</button>
+          <button data-v="blue" aria-pressed="false">Blue litmus</button>
+          <button data-v="ui" aria-pressed="true">Universal Indicator</button>
+          <button data-v="cab" aria-pressed="false">Red cabbage juice</button>
+        </div>
+      </div>
+      <div class="ctl">
+        <label for="pick">Look closely at</label>
+        <select id="pick"></select>
+      </div>
+      <div class="ctl">
+        <label class="check"><input type="checkbox" id="showPH" checked> Show the pH of each solution</label>
+        <label class="check"><input type="checkbox" id="grp" checked> Show acidic / neutral / alkaline</label>
+        <label class="check"><input type="checkbox" id="sort"> Arrange in order of pH</label>
+      </div>
+    </div>
+
+    <div id="nCtl" class="hide" style="flex-direction:column;gap:12px">
+      <div class="ctl">
+        <div class="row"><label for="va">Acid in the flask</label><span class="val" id="vaV">25 cm³</span></div>
+        <input type="range" id="va" min="10" max="40" step="5" value="25">
+      </div>
+      <div class="buttons">
+        <button class="btn" id="drop1">+1 drop</button>
+        <button class="btn" id="drop20">+1 cm³</button>
+      </div>
+      <div class="ctl">
+        <label for="dl">Neutralisation in daily life</label>
+        <select id="dl">
+          <option value="antacid">Antacid for indigestion</option>
+          <option value="tooth">Toothpaste</option>
+          <option value="soil">Lime on acidic soil</option>
+          <option value="sting">Bee and wasp stings</option>
+        </select>
+      </div>
+      <div class="read" data-layer="readout">
+        <div><small>Alkali added</small><span id="rVol">0.00 cm³</span></div>
+        <div><small>pH</small><span id="rPH">1.0</span></div>
+      </div>
+    </div>
+
+    <div id="mCtl" class="hide" style="flex-direction:column;gap:12px">
+      <div class="ctl">
+        <span class="lbl">Add to the acid</span>
+        <div class="seg" id="mSeg"><button data-v="metals" aria-pressed="true">Metals</button><button data-v="carb" aria-pressed="false">A carbonate</button></div>
+      </div>
+      <div class="ctl">
+        <label for="acid">Dilute acid</label>
+        <select id="acid">
+          <option value="hcl">hydrochloric acid</option>
+          <option value="h2so4">sulfuric acid</option>
+        </select>
+      </div>
+      <div class="ctl hide" id="carbBox">
+        <label for="carbon">Carbonate</label>
+        <select id="carbon">
+          <option value="ca">calcium carbonate (marble chips)</option>
+          <option value="cu">copper(II) carbonate (green powder)</option>
+          <option value="na">sodium carbonate (white powder)</option>
+        </select>
+      </div>
+      <button class="btn" id="splint">🔥 Test the gas with a lighted splint</button>
+      <div class="read" data-layer="readout">
+        <div><small id="rM1L">Gas from Mg</small><span id="rM1">0 cm³</span></div>
+        <div><small id="rM2L">Gas from Zn</small><span id="rM2">0 cm³</span></div>
+      </div>
+    </div>
+
+    <div id="pCtl" class="hide" style="flex-direction:column;gap:12px">
+      <div class="ctl">
+        <label for="obj">Object to plate</label>
+        <select id="obj">
+          <option value="key">iron key</option>
+          <option value="spoon">iron spoon</option>
+          <option value="nail">iron nail</option>
+        </select>
+      </div>
+      <div class="ctl">
+        <div class="row"><label for="cur">Current</label><span class="val" id="curV">1.0 A</span></div>
+        <input type="range" id="cur" min="0.5" max="2" step="0.5" value="1">
+      </div>
+      <div class="read" data-layer="readout">
+        <div><small>Time</small><span id="rT">0 min</span></div>
+        <div><small>Copper coat</small><span id="rCoat">0.00 g</span></div>
+      </div>
+    </div>
+
+    <div class="buttons">
+      <button class="btn primary" id="play">▶ Start</button>
+      <button class="btn" id="reset">↺ Reset</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// Show / hide layers (sims/_shared.js)
+window.SIM_LAYERS=[
+  {id:'scale',label:'pH scale under the rack',modes:['ind'],simple:['ind']},
+  {id:'obs',label:'What each tube shows',modes:['ind']},
+  {id:'card',label:'Close-up card of one solution',modes:['ind']},
+  {id:'dropper',label:'Dropper',modes:['ind']},
+  {id:'graph',label:'pH against volume graph',modes:['neut'],simple:['neut']},
+  {id:'eqn',label:'Word equations',modes:['neut','metal'],simple:['neut','metal']},
+  {id:'life',label:'Daily-life card',modes:['neut']},
+  {id:'bars',label:'Gas collected (bar chart)',modes:['metal']},
+  {id:'tests',label:'Gas tests box',modes:['metal'],simple:['metal']},
+  {id:'labels',label:'Labels on the apparatus',modes:['metal','plate'],simple:['plate']},
+  {id:'flow',label:'Moving electrons and copper',modes:['plate'],simple:['plate']},
+  {id:'pgraph',label:'Copper coat against time graph',modes:['plate']},
+  {id:'uses',label:'Uses of electroplating',modes:['plate']},
+  {id:'readout',label:'Readouts in the panel',modes:['neut','metal','plate']},
+];
+(() => {
+const cv=document.getElementById('c'), ctx=cv.getContext('2d');
+const $=id=>document.getElementById(id);
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const W=cv.width, H=cv.height;
+let mode='ind', running=false, last=performance.now();
+const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
+const ease=v=>{ v=clamp(v); return v*v*(3-2*v); };
+const rnd=i=>{ const x=Math.sin(i*12.9898+78.233)*43758.5453; return x-Math.floor(x); };
+const hex=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
+const toHex=a=>'#'+a.map(v=>Math.round(v).toString(16).padStart(2,'0')).join('');
+const mix=(a,b,t)=>{ const A=hex(a),B=hex(b); t=clamp(t); return toHex(A.map((v,i)=>v+(B[i]-v)*t)); };
+const GLASS='rgba(70,95,120,.85)', GLASSF='rgba(205,225,240,.22)';
+const UI=['#d7191c','#dd2f1c','#e4501e','#ec7422','#f39a1f','#f4c20d','#c4d02f','#3aa655','#2e9e8a','#2a7de1','#2a5fd0','#4a4ac0','#5b3fb0','#6a2f9e','#5a1f80'];
+const CAB=['#d01e48','#d6204a','#d8285a','#dc3f78','#cc4f98','#a64fb4','#8a4fbc','#6e52c4','#4d6ad2','#3a86cc','#2a9fa8','#38ad74','#5ab84a','#b9c43a','#d8c22e'];
+const uiAt=p=>{ p=clamp(p,0,14); const i=Math.floor(p), f=p-i; return i>=14?UI[14]:mix(UI[i],UI[i+1],f); };
+const uiName=p=>p<=2.5?'red':p<=4.5?'orange':p<=6.5?'yellow':p<7.5?'green':p<=10.5?'blue':'violet';
+const cabName=p=>p<=3?'red':p<=4?'pink':p<=6?'purple':p<=7?'violet':p<=9?'blue':p<=12?'green':'yellow';
+const RED='#d9433a', BLUE='#3a6fd6';
+
+// ---------- drawing helpers
+function T(s,x,y,o={}){ ctx.font=`${o.w||400} ${o.size||14}px ${o.fam||'IBM Plex Sans'}, sans-serif`; ctx.fillStyle=o.c||css('--fg'); ctx.textAlign=o.a||'left'; ctx.textBaseline=o.b||'alphabetic'; ctx.fillText(s,x,y); ctx.textBaseline='alphabetic'; }
+function TW(s,o={}){ ctx.font=`${o.w||400} ${o.size||14}px ${o.fam||'IBM Plex Sans'}, sans-serif`; return ctx.measureText(s).width; }
+function wrap(s,x,y,w,lh,o={}){ ctx.font=`${o.w||400} ${o.size||14}px IBM Plex Sans, sans-serif`; ctx.fillStyle=o.c||css('--fg'); ctx.textAlign='left'; const words=s.split(' '); let line='', yy=y; for (const wd of words){ const test=line?line+' '+wd:wd; if (ctx.measureText(test).width>w && line){ ctx.fillText(line,x,yy); line=wd; yy+=lh; } else line=test; } ctx.fillText(line,x,yy); return yy; }
+function rr(x,y,w,h,r){ r=Math.min(r,w/2,h/2); ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+function circ(x,y,r,fill,stroke,lw=1.5){ ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); if (fill){ ctx.fillStyle=fill; ctx.fill(); } if (stroke){ ctx.strokeStyle=stroke; ctx.lineWidth=lw; ctx.stroke(); } ctx.lineWidth=1; }
+function line(pts,col,lw=2,dash){ ctx.strokeStyle=col; ctx.lineWidth=lw; if (dash) ctx.setLineDash(dash); ctx.beginPath(); pts.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y)); ctx.stroke(); ctx.setLineDash([]); ctx.lineWidth=1; }
+function arrow(x1,y1,x2,y2,col,lw=2){ line([[x1,y1],[x2,y2]],col,lw); const a=Math.atan2(y2-y1,x2-x1); ctx.fillStyle=col; ctx.beginPath(); ctx.moveTo(x2,y2); ctx.lineTo(x2-10*Math.cos(a-0.4),y2-10*Math.sin(a-0.4)); ctx.lineTo(x2-10*Math.cos(a+0.4),y2-10*Math.sin(a+0.4)); ctx.fill(); }
+function tubePath(x,y,w,h){ const r=w/2; ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x,y+h-r); ctx.arc(x+r,y+h-r,r,Math.PI,0,true); ctx.lineTo(x+w,y); }
+function tube(x,y,w,h,level,liq,extra){ ctx.save(); tubePath(x,y,w,h); ctx.closePath(); ctx.fillStyle=GLASSF; ctx.fill(); ctx.clip(); if (level!=null){ ctx.fillStyle=liq; ctx.fillRect(x-2,level,w+4,y+h-level+2); } if (extra) extra(); ctx.restore(); ctx.strokeStyle=GLASS; ctx.lineWidth=2.5; tubePath(x,y,w,h); ctx.stroke(); ctx.lineWidth=1; ctx.strokeStyle='rgba(255,255,255,.7)'; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(x+6,y+12); ctx.lineTo(x+6,y+h-w*0.7); ctx.stroke(); ctx.lineWidth=1; }
+function beakerPath(x,y,w,h){ ctx.beginPath(); ctx.moveTo(x-6,y); ctx.lineTo(x,y+6); ctx.lineTo(x,y+h-6); ctx.quadraticCurveTo(x,y+h,x+6,y+h); ctx.lineTo(x+w-6,y+h); ctx.quadraticCurveTo(x+w,y+h,x+w,y+h-6); ctx.lineTo(x+w,y+6); ctx.lineTo(x+w+6,y); }
+function beaker(x,y,w,h,level,liq,extra){ ctx.save(); beakerPath(x,y,w,h); ctx.closePath(); ctx.fillStyle=GLASSF; ctx.fill(); ctx.clip(); if (level!=null){ ctx.fillStyle=liq; ctx.fillRect(x,level,w,y+h-level); } if (extra) extra(); ctx.restore(); ctx.strokeStyle=GLASS; ctx.lineWidth=2.5; beakerPath(x,y,w,h); ctx.stroke(); ctx.lineWidth=1; }
+function flaskPath(cx,yTop,neckW,neckH,baseW,yBase){ const n=neckW/2,b=baseW/2; ctx.beginPath(); ctx.moveTo(cx-n,yTop); ctx.lineTo(cx-n,yTop+neckH); ctx.lineTo(cx-b,yBase-8); ctx.quadraticCurveTo(cx-b,yBase,cx-b+8,yBase); ctx.lineTo(cx+b-8,yBase); ctx.quadraticCurveTo(cx+b,yBase,cx+b,yBase-8); ctx.lineTo(cx+n,yTop+neckH); ctx.lineTo(cx+n,yTop); }
+function flask(cx,yTop,neckW,neckH,baseW,yBase,level,liq,extra){ ctx.save(); flaskPath(cx,yTop,neckW,neckH,baseW,yBase); ctx.closePath(); ctx.fillStyle=GLASSF; ctx.fill(); ctx.clip(); if (level!=null){ ctx.fillStyle=liq; ctx.fillRect(cx-baseW/2,level,baseW,yBase-level); } if (extra) extra(); ctx.restore(); ctx.strokeStyle=GLASS; ctx.lineWidth=2.5; flaskPath(cx,yTop,neckW,neckH,baseW,yBase); ctx.stroke(); ctx.lineWidth=1; }
+function bubbles(x,y,w,h,n,t,speed=1,r=3.5,col='rgba(255,255,255,.95)',seed=0){ for (let i=0;i<n;i++){ const ph=(t*speed*(0.6+rnd(i+seed)*0.8)+rnd(i+seed+50))%1; const bx=x+rnd(i+seed+100)*w+Math.sin(t*4+i)*2, by=y+h-ph*h; circ(bx,by,r*(0.6+0.6*rnd(i+seed+7))*(0.7+0.5*ph),null,col,1.4); } }
+function lbl(s,x,y,tx,ty,o={}){ if (!layer('labels')) return; line([[x,y],[tx,ty]],css('--muted'),1); T(s,tx+(tx<x?-4:4),ty+5,{size:13,a:tx<x?'right':'left',c:css('--muted'),w:600}); }
+function splint(x,y,lit,t){ ctx.save(); ctx.translate(x,y); ctx.rotate(-0.5); ctx.fillStyle='#c8a46a'; ctx.fillRect(-3,-110,6,110); if (lit){ ctx.fillStyle='rgba(255,180,40,.95)'; ctx.beginPath(); ctx.moveTo(0,-14-4*Math.sin(t*25)); ctx.quadraticCurveTo(8,4,0,8); ctx.quadraticCurveTo(-8,4,0,-14-4*Math.sin(t*25)); ctx.fill(); } else { ctx.fillStyle='#333'; ctx.fillRect(-3,-4,6,8); for (let i=0;i<3;i++){ ctx.fillStyle='rgba(120,120,120,.5)'; ctx.beginPath(); ctx.arc(Math.sin(t*3+i)*4,-12-i*10-((t*20)%10),3+i,0,7); ctx.fill(); } } ctx.restore(); }
+
+// =============================================================== INDICATORS
+const SOL=[['lemon juice',2,'#fff6c2','lemon','juice'],['vinegar',3,'#f5efe0','vinegar',''],['hydrochloric acid',1,'#eef4f8','hydrochloric','acid'],['pure water',7,'#e8f2fa','pure','water'],['salt solution',7,'#eef4f8','salt','solution'],['baking soda solution',9,'#f4f4f4','baking soda','solution'],['soap solution',10,'#f2f2ff','soap','solution'],['sodium hydroxide',13,'#eef4f8','sodium','hydroxide']];
+let ind='ui', dropT=0, pick=1, slotX=SOL.map((_,i)=>i);
+const kind=p=>p<7?'acidic':p>7?'alkaline':'neutral';
+const kindCol=p=>p<7?UI[2]:p>7?UI[11]:UI[7];
+function obsText(p){ if (ind==='red') return p>7?'turns blue':'stays red'; if (ind==='blue') return p<7?'turns red':'stays blue'; if (ind==='ui') return uiName(p); return cabName(p); }
+function drawInd(dt){
+  const fg=css('--fg'), muted=css('--muted'), line_=css('--line');
+  dropT+=dt; ctx.clearRect(0,0,W,H);
+  // slots: sorted or rack order (animate)
+  const order=$('sort').checked?SOL.map((s,i)=>i).sort((a,b)=>SOL[a][1]-SOL[b][1]||a-b):SOL.map((s,i)=>i);
+  order.forEach((si,slot)=>{ slotX[si]+= (slot-slotX[si])*Math.min(1,dt*6); });
+  const X=s=>78+s*106;
+  ctx.fillStyle='#b08a5a'; ctx.fillRect(24,258,852,10); ctx.fillRect(24,300,852,12);
+  const litmus=ind==='red'||ind==='blue', startCol=ind==='red'?RED:BLUE;
+  SOL.forEach(([name,ph,base,l1,l2],i)=>{ const x=X(slotX[i]), k=clamp((dropT-0.35-slotX[i]*0.22)/0.5);
+    const indCol=ind==='ui'?UI[ph]:ind==='cab'?CAB[ph]:base;
+    const liq=litmus?base:mix(base,indCol,k*0.92);
+    tube(x-24,96,48,214,172,liq,()=>{ if (litmus){ const res=ind==='red'?(ph>7?BLUE:RED):(ph<7?RED:BLUE); ctx.fillStyle=startCol; ctx.fillRect(x-8,118,16,60); ctx.fillStyle=mix(startCol,res,k); ctx.fillRect(x-8,172,16,58); } });
+    if (litmus){ ctx.strokeStyle='rgba(0,0,0,.25)'; ctx.strokeRect(x-8,118,16,112); }
+    if (i===pick){ ctx.strokeStyle=css('--accent'); ctx.lineWidth=3; rr(x-34,86,68,236,10); ctx.stroke(); ctx.lineWidth=1; }
+    T(l1,x,338,{size:14,w:600,a:'center'}); if (l2) T(l2,x,355,{size:14,w:600,a:'center'});
+    if ($('showPH').checked){ ctx.fillStyle=css('--panel'); rr(x-26,62,52,22,6); ctx.fill(); ctx.strokeStyle=line_; ctx.stroke(); T('pH '+ph,x,78,{size:13,w:600,a:'center',fam:'IBM Plex Mono'}); }
+    if (layer('obs') && k>0.9){ T(obsText(ph),x,378,{size:14,a:'center',c:litmus?(obsText(ph).startsWith('turns')?fg:muted):fg,w:litmus&&obsText(ph).startsWith('turns')?700:400}); }
+    if ($('grp').checked && k>0.9 && (!litmus || true)) T(kind(ph),x,398,{size:14,w:700,a:'center',c:kindCol(ph)});
+  });
+  // dropper travelling along the rack
+  const di=Math.floor((dropT-0.1)/0.22), dk=(dropT-0.1)/0.22-di;
+  if (layer('dropper') && di>=0 && di<SOL.length && !litmus){ const x=X(di); ctx.fillStyle='#d55'; rr(x-11,8,22,24,8); ctx.fill(); ctx.fillStyle=GLASSF; ctx.strokeStyle=GLASS; ctx.lineWidth=2; ctx.fillRect(x-5,30,10,46); ctx.strokeRect(x-5,30,10,46); ctx.lineWidth=1; const col=ind==='ui'?'#3aa655':'#7a3fa8'; ctx.fillStyle=col; ctx.fillRect(x-4,50,8,26); circ(x,80+dk*90,4,col); }
+  if (litmus && dropT<2.2 && layer('dropper')) T('Dipping a strip of '+(ind==='red'?'red':'blue')+' litmus paper into each tube…',450,44,{size:14,w:600,a:'center',c:muted});
+  // pH scale
+  if (layer('scale')){
+    const sx=78-24, sw=852-60, cw=sw/14, sy=436; T(ind==='red'||ind==='blue'?'Litmus: red in acids, blue in alkalis':ind==='ui'?'Universal Indicator colours (pH scale)':'Red cabbage juice colours',sx,sy-20,{size:14,w:700});
+    for (let p=1;p<=14;p++){ const x=sx+(p-1)*cw; ctx.fillStyle=litmus?(p<7?RED:p>7?BLUE:'#8a5aa8'):ind==='ui'?UI[p]:CAB[p]; ctx.fillRect(x,sy,cw+0.5,32); T(String(p),x+cw/2,sy+50,{size:14,a:'center',c:muted,fam:'IBM Plex Mono'}); }
+    ctx.strokeStyle=fg; ctx.lineWidth=1.5; ctx.strokeRect(sx,sy,sw,32); ctx.lineWidth=1;
+    // ticks for every solution, arrow for the picked one
+    SOL.forEach(([n,ph],i)=>{ const x=sx+(ph-0.5)*cw; if (i===pick){ ctx.fillStyle=fg; ctx.beginPath(); ctx.moveTo(x,sy-2); ctx.lineTo(x-8,sy-14); ctx.lineTo(x+8,sy-14); ctx.fill(); } });
+    const by=sy+66; T('◀ more acidic (lower pH)',sx,by+46,{size:14,w:600,c:UI[1]}); T('more alkaline (higher pH) ▶',sx+sw,by+46,{size:14,w:600,a:'right',c:UI[12]}); T('Click a tube to look closely',450,by+46,{size:13,a:'center',c:css('--muted')});
+    line([[sx,by],[sx+6*cw-4,by]],UI[2],3); T('ACIDIC (pH below 7)',sx+3*cw,by+20,{size:14,w:700,a:'center',c:UI[2]});
+    line([[sx+6*cw+4,by],[sx+7*cw-4,by]],UI[7],3); T('NEUTRAL',sx+6.5*cw,by+20,{size:14,w:700,a:'center',c:UI[7]});
+    line([[sx+7*cw+4,by],[sx+sw,by]],UI[11],3); T('ALKALINE (pH above 7)',sx+10.5*cw,by+20,{size:14,w:700,a:'center',c:UI[11]});
+  }
+  // close-up card for the picked solution
+  if (layer('card')){ const [n,ph]=SOL[pick]; const s=`${n}: pH ${ph}, ${ph===1?'very acidic':ph===13?'very alkaline':kind(ph)}`; const tw=TW(s,{size:15,w:700}); if (!(litmus && dropT<2.2)) { ctx.fillStyle=css('--bg'); rr(450-tw/2-14,24,tw+28,28,8); ctx.fill(); T(s,450,44,{size:15,w:700,a:'center',c:kindCol(ph)}); } }
+}
+
+// =============================================================== NEUTRALISATION
+const CA=0.1, CB=0.1, DROP=0.05;
+let drops=0, pending=0, falling=[], hist=[], tapAcc=0, neutralAt=null, tN=0;
+const va=()=>+$('va').value, vol=()=>drops*DROP;
+function pHof(vb){ const nH=CA*va()-CB*vb; const vt=va()+vb; if (Math.abs(nH)<1e-9) return 7; return nH>0?clamp(-Math.log10(nH/vt),0,14):clamp(14+Math.log10(-nH/vt),0,14); }
+function resetNeut(){ drops=0; pending=0; falling=[]; hist=[[0,pHof(0)]]; neutralAt=null; tapAcc=0; }
+function addDrops(n){ pending+=n; }
+const DL={ antacid:['Antacid for indigestion','Too much acid in the stomach causes indigestion. An antacid tablet contains a mild alkali that neutralises the extra acid.'],
+  tooth:['Toothpaste','Bacteria in the mouth make acids that attack the enamel of our teeth. Toothpaste is slightly alkaline, so it neutralises these acids.'],
+  soil:['Lime on acidic soil','Many crops grow badly in acidic soil. Farmers add lime (an alkali) to neutralise the soil.'],
+  sting:['Bee and wasp stings','A bee sting is acidic: treat it with baking soda (an alkali). A wasp sting is alkaline: treat it with vinegar (an acid).'] };
+function drawNeut(dt){
+  const fg=css('--fg'), muted=css('--muted'), line_=css('--line'), good=css('--good');
+  tN+=dt;
+  if (running && vol()+pending*DROP<50) { tapAcc+=dt*40; while (tapAcc>=1){ tapAcc-=1; pending++; } }
+  // release pending drops one at a time
+  if (pending>0 && (falling.length===0 || falling[falling.length-1].y>332)){ falling.push({y:322}); pending--; }
+  const level=470-(va()+vol())*0.9;
+  falling.forEach(d=>{ d.y+=dt*700; }); const landed=falling.filter(d=>d.y>=level); falling=falling.filter(d=>d.y<level);
+  landed.forEach(()=>{ if (vol()<50){ drops++; const p=pHof(vol()); const prev=hist[hist.length-1]; hist.push([vol(),p]); if (neutralAt===null && (Math.abs(p-7)<0.5 || (prev[1]<7&&p>7))) neutralAt=vol(); } });
+  if (vol()>=50 && running){ running=false; setPlay(); }
+  const ph=pHof(vol());
+  ctx.clearRect(0,0,W,H);
+  // stand and burette
+  ctx.fillStyle='#6b6f75'; ctx.fillRect(80,30,8,520); ctx.fillRect(40,548,180,8); ctx.fillRect(84,150,110,6);
+  const bx=200, bTop=40, bH=262; ctx.fillStyle=GLASSF; ctx.fillRect(bx-11,bTop,22,bH); const used=vol()/50; ctx.fillStyle='rgba(225,235,245,.95)'; ctx.fillRect(bx-10,bTop+10+used*240,20,bH-10-used*240); ctx.strokeStyle=GLASS; ctx.lineWidth=2.5; ctx.strokeRect(bx-11,bTop,22,bH); ctx.lineWidth=1;
+  for (let v=0;v<=50;v+=5){ const y=bTop+10+v/50*240; line([[bx-11,y],[bx-(v%10?4:1),y]],fg,1); if (v%10===0) T(String(v),bx+16,y+5,{size:13,c:muted,fam:'IBM Plex Mono'}); }
+  T('sodium hydroxide',bx+40,60,{size:14,w:600}); T('(alkali) in burette',bx+40,78,{size:13,c:muted});
+  ctx.fillStyle=GLASSF; ctx.beginPath(); ctx.moveTo(bx-11,bTop+bH); ctx.lineTo(bx-3,bTop+bH+20); ctx.lineTo(bx+3,bTop+bH+20); ctx.lineTo(bx+11,bTop+bH); ctx.fill(); ctx.strokeStyle=GLASS; ctx.lineWidth=2; ctx.stroke(); ctx.lineWidth=1;
+  ctx.fillStyle='#333'; ctx.save(); ctx.translate(bx,bTop+bH+8); ctx.rotate(running?Math.PI/2:0); ctx.fillRect(-16,-3,32,6); ctx.restore(); T(running?'tap open':'tap closed',bx-24,bTop+bH+13,{size:13,a:'right',c:running?css('--hot'):muted,w:600});
+  falling.forEach(d=>circ(bx,d.y,3.5,'rgba(220,235,245,1)',GLASS,1));
+  // flask
+  const col=uiAt(ph);
+  flask(bx,360,40,30,200,540,level,col,()=>{ for (let i=0;i<6;i++){ const a=tN*3+i; circ(bx+Math.cos(a)*50,level+30+Math.sin(a)*10+i*8,2,'rgba(255,255,255,.5)'); } });
+  T(`${va()} cm³ hydrochloric acid + Universal Indicator`,bx+30,580,{size:14,w:600,a:'center'});
+  // graph
+  const gx=470, gy=40, gw=390, gh=290, X=v=>gx+v/50*gw, Y=p=>gy+gh-p/14*gh;
+  if (layer('graph')){
+    for (let p=0;p<14;p++){ ctx.fillStyle=UI[p]; ctx.globalAlpha=.12; ctx.fillRect(gx,Y(p+1),gw,gh/14); } ctx.globalAlpha=1;
+    ctx.strokeStyle=fg; ctx.beginPath(); ctx.moveTo(gx,gy); ctx.lineTo(gx,gy+gh); ctx.lineTo(gx+gw,gy+gh); ctx.stroke();
+    for (let p=0;p<=14;p+=2){ T(String(p),gx-8,Y(p)+5,{size:13,a:'right',c:muted,fam:'IBM Plex Mono'}); }
+    for (let v=0;v<=50;v+=10){ T(String(v),X(v),gy+gh+18,{size:13,a:'center',c:muted,fam:'IBM Plex Mono'}); }
+    T('volume of alkali added / cm³',gx+gw/2,gy+gh+38,{size:14,w:600,a:'center'});
+    ctx.save(); ctx.translate(gx-34,gy+gh/2); ctx.rotate(-Math.PI/2); T('pH',0,0,{size:14,w:600,a:'center'}); ctx.restore();
+    line([[gx,Y(7)],[gx+gw,Y(7)]],good,1.5,[6,5]); T('neutral (pH 7)',gx+gw-4,Y(7)-6,{size:13,a:'right',c:good,w:600});
+    ctx.strokeStyle=css('--accent'); ctx.lineWidth=3; ctx.beginPath(); hist.forEach(([v,p],i)=>i?ctx.lineTo(X(v),Y(p)):ctx.moveTo(X(v),Y(p))); ctx.stroke(); ctx.lineWidth=1;
+    const lastp=hist[hist.length-1]; circ(X(lastp[0]),Y(lastp[1]),5,col,fg,1.5);
+    if (neutralAt!==null){ line([[X(neutralAt),Y(7)],[X(neutralAt),gy+gh]],good,1.5,[4,4]); T(`neutral at ${neutralAt.toFixed(2)} cm³`,X(neutralAt)+6,gy+gh-10,{size:13,w:700,c:good}); }
+  }
+  // status line
+  const st=ph<6.5?'Still acidic: keep adding alkali':ph<=7.5?'Neutral: the acid has been neutralised':'Too much alkali: now alkaline';
+  T(st,gx,392,{size:15,w:700,c:ph<6.5?UI[2]:ph<=7.5?good:UI[11]}); T(`colour: ${uiName(ph)}, pH ${ph.toFixed(1)}`,gx,412,{size:14,c:muted});
+  if (layer('eqn')){ T('hydrochloric acid + sodium hydroxide',gx,444,{size:15,w:700}); T('→ sodium chloride + water',gx+20,464,{size:15,w:700}); T('acid + alkali → salt + water',gx,488,{size:14,w:600,c:muted}); }
+  if (layer('life')){ const [t1,t2]=DL[$('dl').value]; ctx.fillStyle=css('--bg'); rr(gx-8,502,426,92,8); ctx.fill(); T('In daily life: '+t1,gx+4,524,{size:14,w:700,c:css('--accent')}); wrap(t2,gx+4,544,404,18,{size:14}); }
+  $('rVol').textContent=vol().toFixed(2)+' cm³'; $('rPH').textContent=ph.toFixed(1);
+}
+
+// =============================================================== (G3) METALS AND CARBONATES
+let msub='metals', tMet=0, gas=[0,0,0], splT=-1, lime=0, carbGas=0, carbLeft=1;
+const MET=[['magnesium','Mg',2.2,'#b9bec6'],['zinc','Zn',0.35,'#9aa3ab'],['copper','Cu',0,'#c4703a']];
+function salt(m){ const s=$('acid').value==='hcl'?'chloride':'sulfate'; return m+' '+s; }
+function acidName(){ return $('acid').value==='hcl'?'hydrochloric acid':'sulfuric acid'; }
+function resetMetal(){ tMet=0; gas=[0,0,0]; splT=-1; lime=0; carbGas=0; carbLeft=1; }
+function drawMetal(dt){
+  const fg=css('--fg'), muted=css('--muted'), line_=css('--line'), good=css('--good'), hot=css('--hot');
+  if (running) tMet+=dt; if (splT>=0) splT+=dt; if (splT>3.2) splT=-1;
+  ctx.clearRect(0,0,W,H);
+  const added=running||tMet>0, inT=clamp(tMet/0.6);
+  if (msub==='metals'){
+    T('(G3) Which metals react with dilute '+acidName()+'?',16,32,{size:18,w:700,fam:'Bricolage Grotesque'});
+    ctx.fillStyle='#b08a5a'; ctx.fillRect(40,330,560,10); ctx.fillRect(40,382,560,12);
+    MET.forEach(([n,sym,rate,col],i)=>{ const x=130+i*190, top=150, h=250;
+      const left=rate?clamp(1-gas[i]/60):1, r=rate*left;
+      if (running && tMet>0.6) gas[i]+=r*dt;
+      tube(x-32,top,64,h,212,'rgba(225,238,248,.75)',()=>{
+        const my=added?100+(368-100)*ease(inT):100, sz=left;
+        if (added) drawPiece(i,x,my,sz,col);
+        if (added && inT>=1 && r>0) bubbles(x-26,214,52,150,Math.round(r*14)+1,tMet,1.6,3.2,'rgba(255,255,255,.95)',i*20);
+      });
+      if (!added) drawPiece(i,x,104,1,col);
+      T(n,x,424,{size:15,w:700,a:'center'});
+      const bub=!added||inT<1?'':r>1?'lots of bubbles':r>0.1?'a few bubbles':rate?'reaction over':'no bubbles';
+      T(bub,x,444,{size:14,w:600,a:'center',c:r>0?fg:muted});
+      // splint test
+      if (splT>=0){ const sy=top-8-Math.max(0,1-splT/0.8)*60; const pop=gas[i]>1.5 && splT>0.9; splint(x+18,sy,!(pop && splT>1.1),tMet+splT);
+        if (pop && splT<1.8){ const k=(splT-0.9)/0.9, big=gas[i]>15; ctx.strokeStyle=`rgba(255,170,0,${1-k})`; ctx.lineWidth=4; circ(x,top-6,10+k*(big?60:30),null,`rgba(255,170,0,${1-k})`,4); }
+        if (splT>0.9) T(gas[i]>15?'squeaky POP!':gas[i]>1.5?'small pop':'nothing happens',x,top-58,{size:gas[i]>15?17:14,w:700,a:'center',c:gas[i]>1.5?hot:muted}); }
+    });
+    // gas tests / results box
+    if (layer('bars')){ const bx=640, by=110; ctx.fillStyle=css('--bg'); rr(bx,by,246,170,10); ctx.fill(); T('Hydrogen collected',bx+14,by+26,{size:14,w:700});
+      MET.forEach(([n],i)=>{ const yy=by+50+i*38; T(n,bx+14,yy+12,{size:14}); ctx.fillStyle=line_; rr(bx+100,yy,130,16,6); ctx.fill(); const w=130*clamp(gas[i]/60); if (w>1){ ctx.fillStyle='#7fb3e6'; rr(bx+100,yy,w,16,6); ctx.fill(); } T(Math.round(gas[i])+' cm³',bx+232,yy+32,{size:13,a:'right',c:muted,fam:'IBM Plex Mono'}); }); }
+    if (layer('tests')){ const bx=640, by=296; ctx.fillStyle=css('--bg'); rr(bx,by,246,104,10); ctx.fill(); T('Test for hydrogen',bx+14,by+24,{size:14,w:700}); wrap('Hold a lighted splint at the mouth of the tube. Hydrogen burns with a squeaky pop.',bx+14,by+46,220,18,{size:14,c:muted}); }
+    if (layer('eqn')){ const y=484; T('acid + metal → salt + hydrogen',30,y,{size:16,w:700});
+      T(`magnesium + ${acidName()} → ${salt('magnesium')} + hydrogen`,30,y+28,{size:15}); T(`zinc + ${acidName()} → ${salt('zinc')} + hydrogen`,30,y+52,{size:15}); T(`copper + ${acidName()} → no reaction`,30,y+76,{size:15,c:muted}); }
+    $('rM1L').textContent='Gas from magnesium'; $('rM2L').textContent='Gas from zinc'; $('rM1').textContent=Math.round(gas[0])+' cm³'; $('rM2').textContent=Math.round(gas[1])+' cm³';
+  } else {
+    const c=$('carbon').value, cname={ca:'calcium carbonate',cu:'copper(II) carbonate',na:'sodium carbonate'}[c], cm={ca:'calcium',cu:'copper(II)',na:'sodium'}[c];
+    T('(G3) Adding '+cname+' to dilute '+acidName(),16,32,{size:18,w:700,fam:'Bricolage Grotesque'});
+    const rate=added&&inT>=1?carbLeft*1.0:0; if (running && inT>=1){ carbGas+=rate*dt*6; carbLeft=clamp(carbLeft-dt/22); lime=clamp(lime+rate*dt/7); }
+    const cx=200, liqCol=c==='cu'?mix('#e2eef7','#5fb8b0',clamp((1-carbLeft)*2)):'#e2eef7';
+    flask(cx,190,36,34,190,420,322,liqCol,()=>{ if (added){ const y=added?150+(400-150)*ease(inT):150; drawCarb(c,cx,y,carbLeft); } if (rate>0) bubbles(cx-80,322,160,95,Math.round(30*rate),tMet,1.8,3.5,'rgba(255,255,255,.95)',4); });
+    if (!added) drawCarb(c,cx,150,1);
+    const plug=splT>=0; ctx.fillStyle='#4b4f55'; ctx.fillRect(cx-20,plug?150:180,40,18);
+    if (!plug){ line([[cx,180],[cx,140],[520,140],[520,400]],GLASS,8); line([[cx,180],[cx,140],[520,140],[520,400]],'rgba(225,238,248,1)',4); }
+    tube(497,230,46,200,280,mix('#e6f1f8','#f4f4ef',lime),()=>{ if (lime>0.05){ ctx.fillStyle=`rgba(255,255,255,${0.85*lime})`; ctx.fillRect(497,280,46,160); } if (rate>0&&!plug) bubbles(505,285,30,115,Math.round(10*rate)+1,tMet,1.6,3.5,'rgba(120,120,120,.8)',8); });
+    ctx.fillStyle='#b08a5a'; ctx.fillRect(470,430,100,10); ctx.fillStyle=css('--line'); ctx.fillRect(20,420+1,380,6);
+    lbl(c==='ca'?'marble chips':c==='cu'?'green powder':'white powder',cx+40,410,cx+140,436); lbl('dilute acid',cx+60,360,cx+140,390); lbl('limewater',543,380,580,360); lbl('delivery tube',400,140,400,110);
+    if (splT>=0){ const sy=200-Math.max(0,1-splT/0.8)*60; const out=rate>0.05&&splT>1.0; splint(cx+14,sy,!out,tMet+splT); if (splT>1.0) T(rate>0.05?'The flame goes out!':'no gas yet: the splint stays lit',cx,108,{size:16,w:700,a:'center',c:rate>0.05?hot:muted}); }
+    if (layer('tests')){ const bx=640, by=110; ctx.fillStyle=css('--bg'); rr(bx,by,246,200,10); ctx.fill(); T('Test for carbon dioxide',bx+14,by+24,{size:14,w:700}); let y=wrap('Bubble the gas through limewater. Carbon dioxide turns limewater chalky (milky).',bx+14,by+46,220,18,{size:14,c:muted}); wrap('A lighted splint goes out in carbon dioxide (it does not pop).',bx+14,y+28,220,18,{size:14,c:muted});
+      T('Limewater: '+(lime>0.6?'chalky':lime>0.2?'turning chalky':'clear'),bx+14,by+184,{size:14,w:700,c:lime>0.6?fg:muted}); }
+    if (layer('eqn')){ const y=480; T('acid + carbonate → salt + water + carbon dioxide',30,y,{size:16,w:700}); T(`${cname} + ${acidName()} →`,30,y+28,{size:15}); T(`${salt(cm)} + water + carbon dioxide`,60,y+52,{size:15}); if (c==='cu') T('The solution turns blue-green: the salt formed is coloured.',30,y+80,{size:14,c:muted}); }
+    $('rM1L').textContent='Gas made'; $('rM2L').textContent='Limewater'; $('rM1').textContent=Math.round(carbGas)+' cm³'; $('rM2').textContent=lime>0.6?'chalky':lime>0.2?'turning chalky':'clear';
+  }
+}
+function drawPiece(i,x,y,sz,col){ if (sz<=0.02) return; ctx.fillStyle=col; ctx.strokeStyle='rgba(0,0,0,.35)';
+  if (i===0){ ctx.save(); ctx.translate(x,y); ctx.rotate(0.25); ctx.fillRect(-24*sz,-4,48*sz,8); ctx.strokeRect(-24*sz,-4,48*sz,8); ctx.restore(); }
+  else if (i===1){ for (let k=0;k<3;k++){ ctx.beginPath(); ctx.arc(x-13+k*13,y-3+(k%2)*4,8*Math.sqrt(sz),0,7); ctx.fill(); ctx.stroke(); } }
+  else { ctx.lineWidth=3; ctx.strokeStyle=col; ctx.beginPath(); for (let k=0;k<14;k++){ const a=k*0.9; ctx.lineTo(x-14+k*2+Math.cos(a)*5,y-2+Math.sin(a)*5); } ctx.stroke(); ctx.lineWidth=1; } }
+function drawCarb(c,cx,y,left){ if (c==='ca'){ for (let k=0;k<6;k++){ ctx.fillStyle='#ecebe6'; ctx.strokeStyle='#9d998e'; ctx.beginPath(); ctx.ellipse(cx-50+k*20,y+12-(k%2)*6,11*(0.4+0.6*left),8*(0.4+0.6*left),k,0,7); ctx.fill(); ctx.stroke(); } }
+  else { const col=c==='cu'?'#3fae75':'#f8f8f6'; ctx.fillStyle=col; ctx.beginPath(); ctx.ellipse(cx,y+14,60*Math.sqrt(left)+4,12*left+2,0,Math.PI,0); ctx.fill(); if (c==='na'){ ctx.strokeStyle='#bbb'; ctx.stroke(); } } }
+
+// =============================================================== (G3) ELECTROPLATING
+let tP=0, coat=0, used=0, phist=[];
+function resetPlate(){ tP=0; coat=0; used=0; phist=[[0,0]]; }
+function drawObject(o,x,c){ const grey='#8f969e', cop='#c4703a', col=mix(grey,cop,clamp(c/0.6)); ctx.fillStyle=col; ctx.strokeStyle=c>0.01?mix('#7a4a2a','#b5602c',clamp(c/0.3)):'#5f666e'; ctx.lineWidth=1.5+Math.min(4,c*8);
+  if (o==='key'){ ctx.beginPath(); ctx.arc(x,290,26,0,7); ctx.arc(x,290,11,0,7,true); ctx.fill('evenodd'); ctx.beginPath(); ctx.arc(x,290,26,0,7); ctx.stroke(); ctx.fillRect(x-6,314,12,130); ctx.strokeRect(x-6,314,12,130); ctx.fillRect(x+6,410,18,10); ctx.fillRect(x+6,428,12,10); }
+  else if (o==='spoon'){ ctx.fillRect(x-5,270,10,120); ctx.strokeRect(x-5,270,10,120); ctx.beginPath(); ctx.ellipse(x,420,22,34,0,0,7); ctx.fill(); ctx.stroke(); }
+  else { ctx.fillRect(x-5,270,10,160); ctx.strokeRect(x-5,270,10,160); ctx.beginPath(); ctx.moveTo(x-5,430); ctx.lineTo(x,450); ctx.lineTo(x+5,430); ctx.fill(); rr(x-14,262,28,10,3); ctx.fill(); }
+  ctx.lineWidth=1; }
+function drawPlate(dt){
+  const fg=css('--fg'), muted=css('--muted'), line_=css('--line');
+  const I=+$('cur').value; if (running){ tP=Math.min(30,tP+dt*1.5); const dm=0.02*I*dt*1.5; if (tP<30){ coat+=dm; used+=dm; } else { running=false; setPlay(); } if (phist.length===0||tP-phist[phist.length-1][0]>0.25) phist.push([tP,coat]); }
+  ctx.clearRect(0,0,W,H);
+  const on=running;
+  T('(G3) Electroplating: coating an object with copper',16,32,{size:18,w:700,fam:'Bricolage Grotesque'});
+  // battery and switch
+  const bx=400, by=86; ctx.fillStyle='#3d4650'; rr(bx-60,by,120,48,8); ctx.fill(); ctx.fillStyle='#d9a400'; ctx.fillRect(bx+60,by+14,8,20); T('battery',bx,by+30,{size:14,w:700,a:'center',c:'#fff'}); T('+',bx-48,by+22,{size:16,w:700,c:'#fff'}); T('−',bx+40,by+22,{size:16,w:700,c:'#fff'});
+  const CUX=300, OX=560;
+  const wireL=[[bx-60,by+24],[CUX,by+24],[CUX,250]], wireR=[[bx+68,by+24],[530,by+24]], wireR2=[[574,by+24],[OX,by+24],[OX,250]];
+  line(wireL,'#d0453a',3); line(wireR,'#222',3); line(wireR2,'#222',3);
+  // switch
+  circ(530,by+24,4,'#222'); circ(574,by+24,4,'#222'); ctx.save(); ctx.translate(530,by+24); ctx.rotate(on?0:-0.55); line([[0,0],[46,0]],'#222',4); ctx.restore(); T(on?'switch closed':'switch open',586,by+30,{size:13,a:'left',c:on?css('--good'):muted,w:600});
+  // rod across the beaker
+  ctx.fillStyle='#6b6f75'; ctx.fillRect(220,246,460,6);
+  // beaker + solution
+  beaker(230,258,440,250,290,'rgba(70,140,225,.45)',()=>{
+    if (layer('flow') && on){ for (let i=0;i<26;i++){ const ph=(tP*0.35*I+rnd(i))%1; const x=CUX+20+(OX-CUX-40)*ph, y=320+rnd(i+9)*150+Math.sin(tP*3+i)*6; circ(x,y,4,'#d9823e','rgba(120,60,20,.6)',1); } }
+  });
+  // copper piece (gets thinner)
+  const cw=28-14*clamp(used/1.2); ctx.fillStyle='#c4703a'; ctx.fillRect(CUX-cw/2,250,cw,200); ctx.strokeStyle='#8a4a22'; ctx.strokeRect(CUX-cw/2,250,cw,200);
+  drawObject($('obj').value,OX,coat);
+  // electrons in wires
+  if (layer('flow') && on){ const path=(pts,s)=>{ let L=0; const seg=[]; for (let i=1;i<pts.length;i++){ const d=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]); seg.push(d); L+=d; } let d=s*L; for (let i=0;i<seg.length;i++){ if (d<=seg[i]){ const f=d/seg[i]; return [pts[i][0]+(pts[i+1][0]-pts[i][0])*f, pts[i][1]+(pts[i+1][1]-pts[i][1])*f]; } d-=seg[i]; } return pts[pts.length-1]; };
+    const toObj=[[bx+68,by+24],[OX,by+24],[OX,250]], fromCu=[[CUX,250],[CUX,by+24],[bx-60,by+24]];
+    for (let i=0;i<8;i++){ const s=(tP*0.25*I+i/8)%1; const [x1,y1]=path(toObj,s); circ(x1,y1,4,'#ffd24a','#b38f00',1); const [x2,y2]=path(fromCu,s); circ(x2,y2,4,'#ffd24a','#b38f00',1); } }
+  const o_=$('obj').value, objName={key:'iron key',spoon:'iron spoon',nail:'iron nail'}[o_]; line([[OX,250],[OX,272]],'#555',2);
+  lbl('piece of copper',CUX-14,330,CUX-120,300); lbl(objName+' (to be plated)',OX+(o_=='spoon'?24:12),o_=='spoon'?420:380,700,330); lbl('copper(II) sulfate solution',640,470,700,470);
+  if (layer('labels')){ T('joined to + of the battery',CUX-14,236,{size:13,a:'right',c:muted}); T('joined to − of the battery',OX+14,236,{size:13,c:muted}); }
+  if (layer('flow') && on) { T('copper moves through the solution →',430,496,{size:13,a:'center',c:'#7a3d14',w:600}); }
+  // graph
+  if (layer('pgraph')){ const gx=736, gy=84, gw=140, gh=110; ctx.strokeStyle=fg; ctx.beginPath(); ctx.moveTo(gx,gy); ctx.lineTo(gx,gy+gh); ctx.lineTo(gx+gw,gy+gh); ctx.stroke();
+    T('copper coat / g',gx-6,gy-12,{size:13,w:600}); T('time / min',gx+gw,gy+gh+34,{size:13,w:600,a:'right'}); T('0',gx-6,gy+gh+5,{size:13,a:'right',c:muted}); T('1.2',gx-6,gy+5,{size:13,a:'right',c:muted}); T('30',gx+gw,gy+gh+16,{size:13,a:'center',c:muted}); T('15',gx+gw/2,gy+gh+16,{size:13,a:'center',c:muted});
+    ctx.strokeStyle='#c4703a'; ctx.lineWidth=2.5; ctx.beginPath(); phist.forEach(([t,c],i)=>{ const x=gx+t/30*gw, y=gy+gh-c/1.2*gh; i?ctx.lineTo(x,y):ctx.moveTo(x,y); }); ctx.stroke(); ctx.lineWidth=1; }
+  if (layer('pgraph')) T(`${tP.toFixed(0)} min at ${I.toFixed(1)} A`,690,48,{size:14,w:700});
+  if (layer('uses')){ ctx.fillStyle=css('--bg'); rr(12,530,876,64,8); ctx.fill(); T('Why electroplate?',24,552,{size:14,w:700,c:css('--accent')}); wrap('A thin coat of a metal that does not rust easily protects iron from rusting and makes it look better. Examples: chromium-plated taps, silver-plated spoons, gold-plated jewellery.',24,572,850,18,{size:14}); }
+  $('rT').textContent=tP.toFixed(0)+' min'; $('rCoat').textContent=coat.toFixed(2)+' g';
+}
+
+// =============================================================== frame, notice, controls
+function frame(now){ const dt=Math.min(0.05,(now-last)/1000); last=now;
+  if (mode==='ind') drawInd(dt); else if (mode==='neut') drawNeut(dt); else if (mode==='metal') drawMetal(dt); else drawPlate(dt);
+  requestAnimationFrame(frame); }
+function notice(){ $('notice').innerHTML={
+  ind:'<b>What to notice.</b> Indicators change colour to show whether a solution is <b>acidic</b> (pH below 7), <b>neutral</b> (pH 7) or <b>alkaline</b> (pH above 7). Acids turn blue litmus red; alkalis turn red litmus blue. Litmus cannot tell how strong an acid or alkali is, but <b>Universal Indicator</b> gives a different colour for each pH. Red cabbage juice is a plant indicator.',
+  neut:'<b>What to notice.</b> As alkali is added, the pH rises slowly, then jumps suddenly near the neutral point. At pH 7 (green) the acid has been <b>neutralised</b>: acid + alkali → salt + water. More acid in the flask needs more alkali to neutralise it.',
+  metal: msub==='metals' ? '<b>What to notice (G3).</b> Magnesium fizzes quickly, zinc slowly and copper not at all: some metals react with dilute acids and some do not. The gas is <b>hydrogen</b>: it burns with a squeaky pop. acid + metal → salt + hydrogen.'
+                         : '<b>What to notice (G3).</b> Every carbonate fizzes with acid. The gas is <b>carbon dioxide</b>: it turns limewater chalky and puts out a lighted splint. acid + carbonate → salt + water + carbon dioxide.',
+  plate:'<b>What to notice (G3).</b> An <b>electric current</b> causes a chemical change. Copper from the solution coats the object joined to the − side of the battery, while the piece of copper on the + side slowly wears away. A bigger current or a longer time gives a thicker coat.'}[mode]; }
+const seg=(id,fn)=>$(id).addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; [...$(id).children].forEach(x=>x.setAttribute('aria-pressed',x===b)); fn(b.dataset.v); });
+function setPlay(){ const L={ind:['▶ Add indicator again','▶ Add indicator again'],neut:['▶ Open the tap','❚❚ Close the tap'],metal:['▶ Add to the acid','❚❚ Pause'],plate:['▶ Switch on','❚❚ Switch off']}[mode]; $('play').textContent=running?L[1]:L[0]; }
+seg('modeSeg',v=>{ mode=v; for (const [k,id] of [['ind','iCtl'],['neut','nCtl'],['metal','mCtl'],['plate','pCtl']]){ $(id).classList.toggle('hide',mode!==k); $(id).style.display=mode===k?'flex':''; } running=false; setPlay(); notice(); });
+$('pick').innerHTML=SOL.map((s,i)=>`<option value="${i}">${s[0]}</option>`).join(''); $('pick').value=pick;
+$('pick').addEventListener('change',()=>{ pick=+$('pick').value; });
+seg('indSeg',v=>{ ind=v; dropT=0; });
+['showPH','grp','sort'].forEach(id=>$(id).addEventListener('change',()=>{}));
+cv.addEventListener('click',e=>{ if (mode!=='ind') return; const r=cv.getBoundingClientRect(), s=cv.width/r.width, x=(e.clientX-r.left)*s, y=(e.clientY-r.top)*s; if (y<86||y>400) return; let best=-1,bd=60; SOL.forEach((_,i)=>{ const d=Math.abs(78+slotX[i]*106-x); if (d<bd){ bd=d; best=i; } }); if (best>=0){ pick=best; $('pick').value=best; } });
+$('va').addEventListener('input',()=>{ $('vaV').textContent=$('va').value+' cm³'; resetNeut(); running=false; setPlay(); });
+$('drop1').addEventListener('click',()=>{ if (vol()+pending*DROP<50) addDrops(1); });
+$('drop20').addEventListener('click',()=>{ addDrops(Math.max(0,Math.min(20,Math.round((50-vol())/DROP)-pending))); });
+$('dl').addEventListener('change',()=>{});
+seg('mSeg',v=>{ msub=v; $('carbBox').classList.toggle('hide',v!=='carb'); resetMetal(); running=false; setPlay(); notice(); });
+$('acid').addEventListener('change',()=>{ resetMetal(); running=false; setPlay(); });
+$('carbon').addEventListener('change',()=>{ resetMetal(); running=false; setPlay(); });
+$('splint').addEventListener('click',()=>{ splT=0; });
+$('obj').addEventListener('change',()=>{ resetPlate(); running=false; setPlay(); });
+$('cur').addEventListener('input',()=>{ $('curV').textContent=(+$('cur').value).toFixed(1)+' A'; });
+$('play').addEventListener('click',()=>{ if (mode==='ind'){ dropT=0; return; } if (mode==='plate' && tP>=30) resetPlate(); running=!running; setPlay(); });
+$('reset').addEventListener('click',()=>{ if (mode==='ind'){ dropT=0; } else if (mode==='neut') resetNeut(); else if (mode==='metal') resetMetal(); else resetPlate(); running=false; setPlay(); });
+resetNeut(); resetPlate(); setPlay(); notice(); requestAnimationFrame(frame);
+})();
+</script>

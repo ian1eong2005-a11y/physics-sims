@@ -1,0 +1,609 @@
+<title>Chemical Change Lab</title>
+<meta charset="utf-8">
+<style>
+.seg.modes button{font-size:.8rem}
+.tag3{font-size:.75rem;color:var(--muted)}
+</style>
+
+<header>
+  <h1>Chemical Change Lab</h1>
+  <span class="lo">2021 LSS · Ch 11 · physical and chemical changes, conservation of mass, combustion, thermal decomposition, oxidation</span>
+</header>
+
+<div class="wrap">
+  <div class="stage">
+    <canvas id="c" width="900" height="620" aria-label="Animations of physical and chemical changes, a reaction on a balance, heating experiments, or iron nails rusting"></canvas>
+    <p class="notice" id="notice"></p>
+  </div>
+  <div class="panel">
+    <div class="ctl">
+      <span class="lbl">Mode</span>
+      <div class="seg modes" id="modeSeg">
+        <button data-v="classify" aria-pressed="true">Physical or chemical?</button>
+        <button data-v="mass" aria-pressed="false">Mass is conserved</button>
+        <button data-v="heat" aria-pressed="false">Heating</button>
+        <button data-v="rust" aria-pressed="false">Rusting</button>
+      </div>
+    </div>
+
+    <div id="kCtl" style="display:flex;flex-direction:column;gap:12px">
+      <div class="ctl">
+        <label for="chg">Change to watch</label>
+        <select id="chg"></select>
+      </div>
+      <div class="ctl">
+        <span class="lbl">This is a…</span>
+        <div class="seg" id="ansSeg"><button data-v="P" aria-pressed="false">Physical change</button><button data-v="C" aria-pressed="false">Chemical change</button></div>
+      </div>
+      <button class="btn" id="next">Next change ▶</button>
+      <div class="read" data-layer="score">
+        <div><small>Correct</small><span id="rScore">0</span></div>
+        <div><small>Answered</small><span id="rDone">0 / 11</span></div>
+      </div>
+    </div>
+
+    <div id="mCtl" class="hide" style="flex-direction:column;gap:12px">
+      <div class="ctl">
+        <label for="rxn">Reaction on the balance</label>
+        <select id="rxn">
+          <option value="marble">Marble chips + acid (a gas is made)</option>
+          <option value="mg">Burning magnesium (joins with oxygen)</option>
+          <option value="ppt">Mixing two solutions (a precipitate)</option>
+        </select>
+      </div>
+      <div class="ctl">
+        <label class="check"><input type="checkbox" id="parts" checked> Show the particle view</label>
+      </div>
+      <div class="read" data-layer="readout">
+        <div><small>Open: change</small><span id="rOpen">0.00 g</span></div>
+        <div><small>Closed: change</small><span id="rClosed">0.00 g</span></div>
+      </div>
+    </div>
+
+    <div id="hCtl" class="hide" style="flex-direction:column;gap:12px">
+      <div class="ctl">
+        <span class="lbl">Experiment</span>
+        <div class="seg" id="heatSeg"><button data-v="comb" aria-pressed="true">Combustion</button><button data-v="dec" aria-pressed="false">Thermal decomposition</button></div>
+      </div>
+      <div class="ctl" id="combBox">
+        <label for="fuel">Fuel</label>
+        <select id="fuel">
+          <option value="candle">Candle (wax)</option>
+          <option value="methane">Methane (Bunsen burner gas)</option>
+        </select>
+        <label class="check" style="margin-top:6px"><input type="checkbox" id="noAir"> Cut off the air (no oxygen)</label>
+      </div>
+      <div class="ctl hide" id="decBox">
+        <label for="carb">Substance heated</label>
+        <select id="carb">
+          <option value="cu">Copper(II) carbonate (green)</option>
+          <option value="zn">Zinc carbonate (white)</option>
+        </select>
+      </div>
+      <div class="read" data-layer="readout">
+        <div><small id="rH1L">Cobalt chloride paper</small><span id="rH1" style="font-size:.85rem">blue</span></div>
+        <div><small>Limewater</small><span id="rH2" style="font-size:.85rem">clear</span></div>
+      </div>
+    </div>
+
+    <div id="rCtl" class="hide" style="flex-direction:column;gap:12px">
+      <div class="ctl">
+        <span class="lbl">Show</span>
+        <div class="seg" id="rustSeg"><button data-v="exp" aria-pressed="true">What makes iron rust?</button><button data-v="prev" aria-pressed="false">Preventing rust</button></div>
+      </div>
+      <div class="ctl">
+        <label class="check"><input type="checkbox" id="tbl" checked> Show what touches the iron</label>
+      </div>
+      <div class="read" data-layer="readout">
+        <div><small>Time</small><span id="rDay">Day 0</span></div>
+        <div><small>Rusting needs</small><span id="rNeed" style="font-size:.8rem">?</span></div>
+      </div>
+    </div>
+
+    <div class="buttons">
+      <button class="btn primary" id="play">❚❚ Pause</button>
+      <button class="btn" id="reset">↺ Replay</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// Show / hide layers (sims/_shared.js)
+window.SIM_LAYERS=[
+  {id:'tiles',label:'Row of changes to choose from',modes:['classify'],simple:['classify']},
+  {id:'mag',label:'Particle close-up (some changes)',modes:['classify']},
+  {id:'card',label:'Signs of a chemical change (after you answer)',modes:['classify'],simple:['classify']},
+  {id:'note',label:'Explanation under the animation',modes:['classify']},
+  {id:'clock',label:'Time label',modes:['classify']},
+  {id:'score',label:'Score',modes:['classify']},
+  {id:'labels',label:'Labels on the apparatus',modes:['mass','heat','rust']},
+  {id:'change',label:'Change in each balance reading',modes:['mass'],simple:['mass']},
+  {id:'eqn',label:'Word equation',modes:['mass','heat','rust'],simple:['mass','heat','rust']},
+  {id:'particles',label:'Particle view (atoms rearranging)',modes:['mass'],simple:['mass'],input:'parts'},
+  {id:'flow',label:'Moving gas particles',modes:['heat']},
+  {id:'mass',label:'Mass of the solid',modes:['heat']},
+  {id:'table',label:'What touches the iron (water? air?)',modes:['rust'],simple:['rust'],input:'tbl'},
+  {id:'bars',label:'Rust meters',modes:['rust']},
+  {id:'resp',label:'Respiration: another oxidation',modes:['rust']},
+  {id:'readout',label:'Readouts in the panel',modes:['mass','heat','rust']},
+];
+(() => {
+const cv=document.getElementById('c'), ctx=cv.getContext('2d');
+const $=id=>document.getElementById(id);
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const W=cv.width, H=cv.height;
+let mode='classify', running=true, last=performance.now();
+const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
+const ease=v=>{ v=clamp(v); return v*v*(3-2*v); };
+const rnd=i=>{ const x=Math.sin(i*12.9898+78.233)*43758.5453; return x-Math.floor(x); };
+const hex=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
+const mix=(a,b,t)=>{ const A=hex(a),B=hex(b); t=clamp(t); return `rgb(${A.map((v,i)=>Math.round(v+(B[i]-v)*t)).join(',')})`; };
+const GLASS='rgba(70,95,120,.85)', GLASSF='rgba(205,225,240,.22)';
+
+// ---------- drawing helpers
+function T(s,x,y,o={}){ ctx.font=`${o.w||400} ${o.size||14}px ${o.fam||'IBM Plex Sans'}, sans-serif`; ctx.fillStyle=o.c||css('--fg'); ctx.textAlign=o.a||'left'; ctx.textBaseline=o.b||'alphabetic'; ctx.fillText(s,x,y); ctx.textBaseline='alphabetic'; }
+function TW(s,o={}){ ctx.font=`${o.w||400} ${o.size||14}px ${o.fam||'IBM Plex Sans'}, sans-serif`; return ctx.measureText(s).width; }
+function wrap(s,x,y,w,lh,o={}){ ctx.font=`${o.w||400} ${o.size||14}px IBM Plex Sans, sans-serif`; ctx.fillStyle=o.c||css('--fg'); ctx.textAlign='left'; const words=s.split(' '); let line='', yy=y; for (const wd of words){ const test=line?line+' '+wd:wd; if (ctx.measureText(test).width>w && line){ ctx.fillText(line,x,yy); line=wd; yy+=lh; } else line=test; } ctx.fillText(line,x,yy); return yy; }
+function rr(x,y,w,h,r){ r=Math.min(r,w/2,h/2); ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+function circ(x,y,r,fill,stroke,lw=1.5){ ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); if (fill){ ctx.fillStyle=fill; ctx.fill(); } if (stroke){ ctx.strokeStyle=stroke; ctx.lineWidth=lw; ctx.stroke(); } ctx.lineWidth=1; }
+function line(pts,col,lw=2,dash){ ctx.strokeStyle=col; ctx.lineWidth=lw; if (dash) ctx.setLineDash(dash); ctx.beginPath(); pts.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y)); ctx.stroke(); ctx.setLineDash([]); ctx.lineWidth=1; }
+function arrow(x1,y1,x2,y2,col,lw=2){ line([[x1,y1],[x2,y2]],col,lw); const a=Math.atan2(y2-y1,x2-x1); ctx.fillStyle=col; ctx.beginPath(); ctx.moveTo(x2,y2); ctx.lineTo(x2-10*Math.cos(a-0.4),y2-10*Math.sin(a-0.4)); ctx.lineTo(x2-10*Math.cos(a+0.4),y2-10*Math.sin(a+0.4)); ctx.fill(); }
+function tubePath(x,y,w,h){ const r=w/2; ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x,y+h-r); ctx.arc(x+r,y+h-r,r,Math.PI,0,true); ctx.lineTo(x+w,y); }
+function tube(x,y,w,h,level,liq,extra){ // level = y of the liquid surface (or null)
+  ctx.save(); tubePath(x,y,w,h); ctx.closePath(); ctx.fillStyle=GLASSF; ctx.fill(); ctx.clip();
+  if (level!=null){ ctx.fillStyle=liq; ctx.fillRect(x-2,level,w+4,y+h-level+2); }
+  if (extra) extra(); ctx.restore();
+  ctx.strokeStyle=GLASS; ctx.lineWidth=2.5; tubePath(x,y,w,h); ctx.stroke(); ctx.lineWidth=1;
+  ctx.strokeStyle='rgba(255,255,255,.7)'; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(x+6,y+12); ctx.lineTo(x+6,y+h-w*0.7); ctx.stroke(); ctx.lineWidth=1; }
+function beakerPath(x,y,w,h){ ctx.beginPath(); ctx.moveTo(x-6,y); ctx.lineTo(x,y+6); ctx.lineTo(x,y+h-6); ctx.quadraticCurveTo(x,y+h,x+6,y+h); ctx.lineTo(x+w-6,y+h); ctx.quadraticCurveTo(x+w,y+h,x+w,y+h-6); ctx.lineTo(x+w,y+6); ctx.lineTo(x+w+6,y); }
+function beaker(x,y,w,h,level,liq,extra){ ctx.save(); beakerPath(x,y,w,h); ctx.closePath(); ctx.fillStyle=GLASSF; ctx.fill(); ctx.clip(); if (level!=null){ ctx.fillStyle=liq; ctx.fillRect(x,level,w,y+h-level); } if (extra) extra(); ctx.restore(); ctx.strokeStyle=GLASS; ctx.lineWidth=2.5; beakerPath(x,y,w,h); ctx.stroke(); ctx.lineWidth=1; }
+function flaskPath(cx,yTop,neckW,neckH,baseW,yBase){ const n=neckW/2,b=baseW/2; ctx.beginPath(); ctx.moveTo(cx-n,yTop); ctx.lineTo(cx-n,yTop+neckH); ctx.lineTo(cx-b,yBase-8); ctx.quadraticCurveTo(cx-b,yBase,cx-b+8,yBase); ctx.lineTo(cx+b-8,yBase); ctx.quadraticCurveTo(cx+b,yBase,cx+b,yBase-8); ctx.lineTo(cx+n,yTop+neckH); ctx.lineTo(cx+n,yTop); }
+function flask(cx,yTop,neckW,neckH,baseW,yBase,level,liq,extra){ ctx.save(); flaskPath(cx,yTop,neckW,neckH,baseW,yBase); ctx.closePath(); ctx.fillStyle=GLASSF; ctx.fill(); ctx.clip(); if (level!=null){ ctx.fillStyle=liq; ctx.fillRect(cx-baseW/2,level,baseW,yBase-level); } if (extra) extra(); ctx.restore(); ctx.strokeStyle=GLASS; ctx.lineWidth=2.5; flaskPath(cx,yTop,neckW,neckH,baseW,yBase); ctx.stroke(); ctx.lineWidth=1; }
+function bubbles(x,y,w,h,n,t,speed=1,r=3.5,col='rgba(255,255,255,.9)',seed=0){ for (let i=0;i<n;i++){ const ph=(t*speed*(0.6+rnd(i+seed)*0.8)+rnd(i+seed+50))%1; const bx=x+rnd(i+seed+100)*w+Math.sin(t*4+i)*2, by=y+h-ph*h; circ(bx,by,r*(0.6+0.6*rnd(i+seed+7))*(0.7+0.5*ph),null,col,1.4); } }
+function flameShape(x,yb,h,w,col,col2){ ctx.fillStyle=col; ctx.beginPath(); ctx.moveTo(x,yb-h); ctx.bezierCurveTo(x+w,yb-h*0.45,x+w*0.9,yb,x,yb); ctx.bezierCurveTo(x-w*0.9,yb,x-w,yb-h*0.45,x,yb-h); ctx.fill(); if (col2){ ctx.fillStyle=col2; ctx.beginPath(); ctx.moveTo(x,yb-h*0.55); ctx.bezierCurveTo(x+w*0.45,yb-h*0.25,x+w*0.4,yb,x,yb); ctx.bezierCurveTo(x-w*0.4,yb,x-w*0.45,yb-h*0.25,x,yb-h*0.55); ctx.fill(); } }
+function bunsen(x,yb,on,t,size=1){ // base at yb, flame above the barrel top
+  ctx.fillStyle='#59616b'; rr(x-34,yb-10,68,10,3); ctx.fill(); ctx.fillStyle='#8a939d'; ctx.fillRect(x-8,yb-80,16,72); ctx.fillStyle='#6d7680'; ctx.fillRect(x-11,yb-34,22,10);
+  if (on>0){ const h=(46+4*Math.sin(t*25))*size*on; flameShape(x,yb-80,h,13*size,'rgba(90,140,255,.55)','rgba(40,90,230,.85)'); } }
+function tripod(x,y,w,h){ line([[x-w/2,y],[x+w/2,y]],'#555',4); line([[x-w/2+6,y],[x-w/2-6,y+h]],'#555',3); line([[x+w/2-6,y],[x+w/2+6,y+h]],'#555',3); line([[x,y],[x,y+h]],'#555',3); }
+function bench(y){ ctx.fillStyle=css('--line'); ctx.fillRect(10,y,W-20,6); }
+function lbl(s,x,y,tx,ty,o={}){ if (!layer('labels')) return; line([[x,y],[tx,ty]],css('--muted'),1); T(s,tx+(tx<x?-4:4),ty+5,{size:o.size||13,a:tx<x?'right':'left',c:o.c||css('--muted'),w:o.w||600}); }
+function chip(s,x,y,col,o={}){ const w=TW(s,{size:o.size||15,w:600})+20; rr(x,y-18,w,28,8); ctx.fillStyle=col; ctx.globalAlpha=o.alpha??1; ctx.fill(); ctx.globalAlpha=(o.alpha??1); T(s,x+10,y+1,{size:o.size||15,w:600,c:o.tc||'#fff'}); ctx.globalAlpha=1; return w; }
+function magnifier(cx,cy,r,title,drawFn){ if (!layer('mag')) return; ctx.save(); ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2); ctx.fillStyle=css('--panel'); ctx.fill(); ctx.clip(); drawFn(); ctx.restore(); circ(cx,cy,r,null,css('--fg'),3); line([[cx+r*0.7,cy+r*0.7],[cx+r*0.7+22,cy+r*0.7+22]],css('--fg'),7); T(title,cx,cy+r+22,{size:13,a:'center',c:css('--muted'),w:600}); }
+
+// =============================================================== MODE 1: PHYSICAL OR CHEMICAL?
+const SIGNS=[['newsub','A new substance is formed'],['gas','A gas is given off (fizzing)'],['colour','A colour change'],['heat','Heat and light are given out'],['ppt','A precipitate (solid) forms']];
+const CH=[
+ {id:'ice',name:'Melting ice',icon:'🧊',k:'P',trig:'heating (warming up)',dur:7,clock:p=>`${Math.round(p*20)} min`,s:[],rv:true,rev:'Yes. Put the water in a freezer and it turns back into ice.',note:'Only the state changes: solid water becomes liquid water. The particles are the same, so no new substance is formed.'},
+ {id:'sugar',name:'Dissolving sugar',icon:'🍬',k:'P',trig:'mixing with water',dur:7,clock:p=>`${Math.round(p*60)} s`,s:[],rv:true,rev:'Yes. Evaporate the water and the sugar is left behind.',note:'The sugar particles spread out between the water particles. It is still sugar: the water tastes sweet. No new substance is formed.'},
+ {id:'paper',name:'Cutting paper',icon:'✂️',k:'P',trig:'a force (cutting)',dur:6,clock:p=>`${Math.round(p*10)} s`,s:[],rv:true,rev:'The pieces can be taped back together. Each piece is still paper.',note:'Only the size and shape change. Every piece is still paper, so no new substance is formed.'},
+ {id:'boil',name:'Boiling water',icon:'♨️',k:'P',trig:'heating',dur:7,clock:p=>`${Math.round(p*5)} min`,s:[],rv:true,rev:'Yes. Cool the steam and it condenses back into water.',note:'There are bubbles, but they are steam: water as a gas. Bubbles alone do not prove a chemical change. Ask: is the gas a new substance?'},
+ {id:'mg',name:'Burning magnesium',icon:'🔥',k:'C',trig:'heating in oxygen (air)',dur:7,clock:p=>`${Math.round(p*20)} s`,s:['newsub','colour','heat'],rv:false,eq:'magnesium + oxygen → magnesium oxide',rev:'No. The white powder will not turn back into shiny metal.',note:'A dazzling white flame. The shiny grey metal turns into a white powder, magnesium oxide: a new substance. This is combustion.'},
+ {id:'soda',name:'Baking soda + vinegar',icon:'🫧',k:'C',trig:'mixing',dur:8,clock:p=>`${Math.round(p*60)} s`,s:['newsub','gas'],rv:false,eq:'baking soda + vinegar → a salt + water + carbon dioxide',rev:'No. You cannot get the baking soda and vinegar back.',note:'Fizzing: a gas, carbon dioxide, is given off. The gas was not there before, so it is a new substance.'},
+ {id:'egg',name:'Frying an egg',icon:'🍳',k:'C',trig:'heating',dur:7,clock:p=>`${Math.round(p*3)} min`,s:['newsub','colour'],rv:false,rev:'No. You cannot un-cook an egg.',note:'The clear, runny egg white turns white and solid. The substances in the egg have changed into new substances.'},
+ {id:'rust',name:'A nail rusting',icon:'🔩',k:'C',trig:'oxygen and water in the air',dur:8,clock:p=>`Day ${Math.round(p*7)}`,s:['newsub','colour'],rv:false,eq:'iron + oxygen + water → rust',rev:'No. Rust does not turn back into iron by itself.',note:'Slowly, over days, flaky orange-brown rust forms. Rust is a new substance. Rusting is an oxidation.'},
+ {id:'toast',name:'Toasting bread',icon:'🍞',k:'C',trig:'heating',dur:7,clock:p=>`${Math.round(p*3)} min`,s:['newsub','colour'],rv:false,rev:'No. Toast never turns back into bread.',note:'The bread turns brown and smells different. New substances have formed on the surface.'},
+ {id:'silver',name:'Silver chloride in light',icon:'☀️',k:'C',trig:'exposure to light',dur:8,clock:p=>`${Math.round(p*30)} min`,s:['newsub','colour'],rv:false,eq:'silver chloride → silver + chlorine',rev:'No. The grey silver does not turn back into white silver chloride.',note:'The white solid turns grey-purple only where light reaches it. The covered half stays white, so light caused the change. Old photographic film worked like this.'},
+ {id:'ppt',name:'Mixing two solutions',icon:'🧪',k:'C',trig:'mixing',dur:8,clock:p=>`${Math.round(p*60)} s`,s:['newsub','colour','ppt'],rv:false,eq:'copper(II) sulfate + sodium hydroxide → copper(II) hydroxide + sodium sulfate',rev:'No. The solid does not dissolve back again.',note:'Two clear solutions mix and a cloudy blue solid appears. A solid forming when two solutions mix is called a precipitate. It is a new substance.'},
+];
+let cur=0, tC=0; const answers={};
+const BOX={x:12,y:74,w:540,h:440};
+
+function anim(c,p,t){
+  const fg=css('--fg'), muted=css('--muted');
+  const cx=282;
+  if (c.id==='ice'){
+    ctx.fillStyle='#e7ebef'; ctx.beginPath(); ctx.ellipse(cx,402,170,24,0,0,7); ctx.fill(); ctx.strokeStyle=css('--line'); ctx.stroke();
+    ctx.fillStyle='rgba(110,170,230,.55)'; ctx.beginPath(); ctx.ellipse(cx,400,20+125*ease(p),5+13*ease(p),0,0,7); ctx.fill();
+    const s=130*Math.pow(1-p,0.75);
+    if (s>3){ rr(cx-s/2,398-s*0.9,s,s*0.9,6+(130-s)*0.12); ctx.fillStyle='rgba(205,232,250,.95)'; ctx.fill(); ctx.strokeStyle='#86b5d6'; ctx.lineWidth=2; ctx.stroke(); ctx.lineWidth=1;
+      line([[cx-s*0.3,398-s*0.75],[cx-s*0.1,398-s*0.55]],'rgba(255,255,255,.9)',3);
+      for (let i=0;i<3;i++){ const ph=(t*0.6+i/3)%1; circ(cx-s/2+4+i*s*0.45, 398-s*0.9*(1-ph)+4, 3, 'rgba(110,170,230,.8)'); } }
+    if (s>8) T('solid (ice)',cx-s/2-12,398-s*0.5,{size:14,w:600,a:'right'}); T('liquid (water)',cx+80,440,{size:14,w:600,a:'center'});
+    magnifier(455,215,72,'water particles',()=>{ for (let i=0;i<16;i++){ const gx=410+(i%4)*30, gy=170+Math.floor(i/4)*30; const fx=400+rnd(i)*110+Math.sin(t*2+i)*8, fy=160+rnd(i+20)*110+Math.cos(t*2.3+i)*8; const k=ease((p-0.2)/0.6); const jig=(1-k)*2*Math.sin(t*20+i); circ(gx+(fx-gx)*k+jig, gy+(fy-gy)*k, 10, '#5aa6e8', '#2a6fb5'); } });
+  }
+  else if (c.id==='sugar'){
+    beaker(cx-100,210,200,200,262,'rgba(140,195,240,.45)',()=>{
+      for (let i=0;i<28;i++){ const start=0.03+rnd(i)*0.2; const fall=clamp((p-start)/0.12); if (fall<=0) continue; const x=cx-70+rnd(i+5)*140, y=150+fall*(395-150)*(fall<1?1:1); const sz=6*(1-clamp((p-0.3)/0.55)); if (sz>0.3){ ctx.fillStyle='#fff'; ctx.strokeStyle='#aab'; ctx.fillRect(x-sz/2,Math.min(y,400-rnd(i+9)*12)-sz/2,sz,sz); ctx.strokeRect(x-sz/2,Math.min(y,400-rnd(i+9)*12)-sz/2,sz,sz); } } });
+    if (p<0.3){ ctx.save(); ctx.translate(cx-40,150); ctx.rotate(-0.5+Math.min(1,p/0.1)*0.9); ctx.fillStyle='#b8bec6'; ctx.beginPath(); ctx.ellipse(0,0,26,12,0,0,7); ctx.fill(); ctx.fillRect(-90,-3,66,6); ctx.restore(); }
+    if (p>0.3 && p<0.95){ const a=t*5; line([[cx+Math.cos(a)*40,190],[cx+Math.cos(a)*55,380]],'#9aa3ad',6); }
+    T('sugar',cx-130,140,{size:14,w:600,a:'center'}); T('water',cx-150,320,{size:14,w:600,a:'center'});
+    if (p>0.9) T('No crystals left: the sugar is still there, spread out.',cx,445,{size:14,a:'center',c:muted});
+    magnifier(450,190,72,'sugar spreads out among water',()=>{ const k=ease((p-0.25)/0.6); for (let i=0;i<14;i++) circ(400+rnd(i+40)*110+Math.sin(t*3+i)*5,135+rnd(i+60)*110+Math.cos(t*3+i)*5,8,'#5aa6e8');
+      for (let i=0;i<7;i++){ const gx=420+(i%3)*18, gy=170+Math.floor(i/3)*18, fx=400+rnd(i+80)*110, fy=140+rnd(i+90)*100; circ(gx+(fx-gx)*k+Math.sin(t*3+i)*3*k, gy+(fy-gy)*k, 9,'#fff','#666'); } });
+  }
+  else if (c.id==='paper'){
+    const c1=clamp((p-0.05)/0.4), c2=clamp((p-0.5)/0.4), sep1=12*ease((p-0.45)/0.08), sep2=12*ease((p-0.9)/0.08);
+    const X0=cx-140,Y0=170,PW=280,PH=190;
+    const piece=(x,y,w,h)=>{ ctx.fillStyle='#fdfcf7'; ctx.strokeStyle='#b9b4a5'; ctx.lineWidth=1.5; ctx.fillRect(x,y,w,h); ctx.strokeRect(x,y,w,h); ctx.lineWidth=1; ctx.strokeStyle='rgba(120,150,200,.35)'; for (let ly=y+20;ly<y+h-6;ly+=18){ ctx.beginPath(); ctx.moveTo(x+8,ly); ctx.lineTo(x+w-8,ly); ctx.stroke(); } };
+    const hw=PW/2, hh=PH/2;
+    if (c2<1){ piece(X0-sep1,Y0,hw,PH); piece(X0+hw+sep1,Y0,hw,PH); }
+    else { piece(X0-sep1-sep2,Y0-sep2,hw,hh); piece(X0+hw+sep1+sep2,Y0-sep2,hw,hh); piece(X0-sep1-sep2,Y0+hh+sep2,hw,hh); piece(X0+hw+sep1+sep2,Y0+hh+sep2,hw,hh); }
+    if (c1<1){ line([[cx,Y0],[cx,Y0+PH]],'#999',1.5,[6,5]); if (c1>0) line([[cx,Y0],[cx,Y0+PH*c1]],'#555',2); }
+    else if (c2<1){ line([[X0-sep1,Y0+hh],[X0+PW+sep1,Y0+hh]],'#999',1.5,[6,5]); if (c2>0) line([[X0-sep1,Y0+hh],[X0-sep1+(PW+2*sep1)*c2,Y0+hh]],'#555',2); }
+    let sx,sy,ang; if (c1<1){ sx=cx; sy=Y0+PH*c1; ang=Math.PI/2; } else { sx=X0-sep1+(PW+2*sep1)*c2; sy=Y0+hh; ang=0; }
+    if (p<0.92){ ctx.save(); ctx.translate(sx,sy); ctx.rotate(ang); const o=0.18*Math.abs(Math.sin(t*10)); ctx.fillStyle='#8a939d';
+      ctx.save(); ctx.rotate(o); ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(-60,-5); ctx.lineTo(-60,3); ctx.closePath(); ctx.fill(); circ(-78,-10,12,null,'#d33',5); ctx.restore();
+      ctx.save(); ctx.rotate(-o); ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(-60,5); ctx.lineTo(-60,-3); ctx.closePath(); ctx.fill(); circ(-78,10,12,null,'#d33',5); ctx.restore(); circ(-50,0,3,'#333'); ctx.restore(); }
+    if (p>0.95) T('4 pieces: every piece is still paper',cx,420,{size:14,a:'center',c:muted});
+  }
+  else if (c.id==='boil'){
+    const heat=clamp(p*1.6), temp=Math.round(25+75*heat), boiling=heat>=1;
+    tripod(cx,318,170,100); bunsen(cx,420,1,t);
+    beaker(cx-80,178,160,140,260+14*clamp((p-0.6)/0.4),'rgba(140,195,240,.5)',()=>{ if (heat>0.6) bubbles(cx-74,262,148,54,boiling?26:8,t,1.3,boiling?6:3,'rgba(255,255,255,.95)',3); });
+    line([[cx+50,140],[cx+50,300]],'#c33',3); circ(cx+50,302,5,'#c33'); ctx.fillStyle=css('--panel'); rr(cx+60,128,80,26,6); ctx.fill(); T(temp+' °C',cx+100,146,{size:14,w:600,a:'center',fam:'IBM Plex Mono'});
+    if (boiling) for (let i=0;i<5;i++){ const ph=(t*0.4+i/5)%1; ctx.fillStyle=`rgba(180,190,200,${0.5*(1-ph)})`; ctx.beginPath(); ctx.arc(cx-50+i*25+Math.sin(t+i)*10,170-ph*80,10+ph*14,0,7); ctx.fill(); }
+    T(boiling?'bubbles of steam':'heating…',cx-130,250,{size:14,w:600,a:'center'});
+    magnifier(458,300,62,'water as a gas (steam)',()=>{ for (let i=0;i<12;i++){ const k=boiling?1:0; const lx=430+(i%4)*21+Math.sin(t*8+i)*2, ly=280+Math.floor(i/4)*21; const gx=415+rnd(i+3)*94+Math.sin(t*3+i)*8, gy=255+rnd(i+33)*90+Math.cos(t*3+i)*8; circ(lx+(gx-lx)*k, ly+(gy-ly)*k, 9,'#5aa6e8','#2a6fb5'); } });
+  }
+  else if (c.id==='mg'){
+    ctx.fillStyle='#c9c2b6'; ctx.fillRect(60,410,440,14); T('heatproof mat',80,442,{size:13,c:muted});
+    bunsen(160,410,1,t,0.8);
+    const lit=p>0.12, front=140+ (255-140)*clamp((p-0.12)/0.68), burning=lit && p<0.82;
+    // ash on the mat
+    const ash=Math.round(18*clamp((p-0.15)/0.7)); for (let i=0;i<ash;i++) circ(120+rnd(i)*80,404-rnd(i+4)*6,3+rnd(i+8)*3,'#f4f4f0','#cfcac0',1);
+    // burnt part (white, crumbly) and unburnt ribbon
+    if (lit){ ctx.strokeStyle='#f2f1ec'; ctx.lineWidth=7; ctx.beginPath(); ctx.moveTo(140,300); ctx.lineTo(front,300); ctx.stroke(); }
+    ctx.strokeStyle='#a7adb5'; ctx.lineWidth=6; ctx.beginPath(); ctx.moveTo(lit?front:140,300); ctx.lineTo(262,300); ctx.stroke(); ctx.strokeStyle='rgba(255,255,255,.8)'; ctx.lineWidth=1.5; ctx.beginPath(); ctx.moveTo(lit?front:140,298); ctx.lineTo(262,298); ctx.stroke(); ctx.lineWidth=1;
+    // tongs
+    line([[255,296],[480,260]],'#6b6f75',5); line([[255,304],[480,330]],'#6b6f75',5); circ(470,295,7,'#6b6f75');
+    if (burning){ const fl=1+0.15*Math.sin(t*30); const g=ctx.createRadialGradient(front,300,4,front,300,90*fl); g.addColorStop(0,'rgba(255,255,255,1)'); g.addColorStop(0.3,'rgba(255,255,245,.9)'); g.addColorStop(1,'rgba(255,255,230,0)'); ctx.fillStyle=g; ctx.beginPath(); ctx.arc(front,300,90*fl,0,7); ctx.fill();
+      for (let i=0;i<8;i++){ const ph=(t*0.7+i/8)%1; ctx.fillStyle=`rgba(235,235,230,${0.7*(1-ph)})`; ctx.beginPath(); ctx.arc(front-10+Math.sin(t*2+i)*14,280-ph*150,6+ph*12,0,7); ctx.fill(); }
+      T('Do not look straight at the flame!',282,120,{size:14,w:600,a:'center',c:css('--hot')}); }
+    T(p<0.12?'shiny grey magnesium ribbon':'white powder: magnesium oxide',p<0.12?200:212,p<0.12?270:398,{size:14,w:600,a:p<0.12?'center':'left',c:fg});
+  }
+  else if (c.id==='soda'){
+    const pour=clamp(p/0.15), level=410-75*pour, rate=p<0.15?0:Math.exp(-(p-0.15)*4.2)*(1-Math.exp(-(p-0.15)*30));
+    beaker(cx-90,200,180,210,level,'rgba(245,235,210,.6)',()=>{ const mound=Math.max(0,1-clamp((p-0.15)/0.7)); if (mound>0.02){ ctx.fillStyle='#fbfbf8'; ctx.beginPath(); ctx.ellipse(cx,410,70*Math.sqrt(mound)+6,26*mound+3,0,Math.PI,0); ctx.fill(); }
+      bubbles(cx-85,level,170,410-level,Math.round(40*rate),t,2,4,'rgba(255,255,255,.95)',11);
+      const foam=rate*130; for (let i=0;i<Math.round(60*rate);i++) circ(cx-86+rnd(i+3)*172, level-rnd(i+7)*foam+Math.sin(t*5+i)*2, 6+rnd(i)*6,'rgba(255,253,245,.95)','rgba(200,195,180,.6)',1); });
+    if (p<0.16){ ctx.save(); ctx.translate(cx+120,150); ctx.rotate(-1.0*pour-0.3); ctx.fillStyle=GLASSF; ctx.strokeStyle=GLASS; ctx.lineWidth=2.5; ctx.strokeRect(-14,-80,28,100); ctx.fillStyle='rgba(245,235,210,.8)'; ctx.fillRect(-12,-80+60*pour,24,98-60*pour); ctx.restore(); line([[cx+80,170],[cx+40,level]],'rgba(240,225,190,.9)',4); }
+    if (rate>0.05) for (let i=0;i<10;i++){ const ph=(t*0.8+i/10)%1; circ(cx-60+rnd(i)*120+Math.sin(t*2+i)*8, 190-ph*80, 5,`rgba(120,120,120,${0.6*(1-ph)})`); }
+    if (rate>0.05) T('carbon dioxide gas escapes',cx,104,{size:14,w:600,a:'center',c:muted});
+    T('baking soda',cx-160,400,{size:14,w:600,a:'center'}); T('vinegar',cx+170,110,{size:14,w:600,a:'center'});
+  }
+  else if (c.id==='egg'){
+    ctx.fillStyle='#2f3338'; ctx.fillRect(60,404,440,24); const glow=0.5+0.3*Math.sin(t*3); ctx.strokeStyle=`rgba(230,70,40,${glow})`; ctx.lineWidth=5; ctx.beginPath(); ctx.ellipse(cx,412,120,10,0,0,7); ctx.stroke(); ctx.lineWidth=1;
+    ctx.fillStyle='#3b4047'; ctx.beginPath(); ctx.ellipse(cx,360,175,58,0,0,7); ctx.fill(); ctx.fillStyle='#24282d'; ctx.beginPath(); ctx.ellipse(cx,356,160,48,0,0,7); ctx.fill(); ctx.fillStyle='#3b4047'; rr(cx+170,350,120,16,6); ctx.fill();
+    const k=ease(p*1.2);
+    ctx.fillStyle=`rgba(${Math.round(235+20*k)},${Math.round(235+20*k)},${Math.round(225+30*k)},${0.22+0.75*k})`; ctx.beginPath(); for (const [ox,oy,r] of [[-30,0,48],[20,6,52],[50,-6,36],[-60,8,30]]) { ctx.moveTo(cx+ox+r,354+oy); ctx.ellipse(cx+ox,354+oy,r,r*0.55,0,0,7); } ctx.fill();
+    if (p>0.75){ ctx.strokeStyle=`rgba(160,110,50,${(p-0.75)*2.4})`; ctx.lineWidth=3; ctx.beginPath(); ctx.ellipse(cx-5,356,95,36,0,0,7); ctx.stroke(); ctx.lineWidth=1; }
+    circ(cx+5,348,24,'#f5b51e','#d98f0a',2); circ(cx-3,341,6,'rgba(255,255,255,.6)');
+    for (let i=0;i<10;i++){ const ph=(t*1.5+rnd(i))%1; circ(cx-100+rnd(i+1)*200, 360+Math.sin(i)*30-ph*10, 2+ph*2, null, `rgba(255,255,255,${0.6*(1-ph)})`); }
+    T(p<0.4?'egg white: clear and runny':'egg white: white and solid',cx,250,{size:14,w:600,a:'center'});
+  }
+  else if (c.id==='rust'){
+    ctx.fillStyle='rgba(200,220,235,.35)'; ctx.strokeStyle=GLASS; ctx.lineWidth=2; ctx.beginPath(); ctx.ellipse(cx,375,190,46,0,0,7); ctx.fill(); ctx.stroke(); ctx.lineWidth=1;
+    ctx.fillStyle=`rgba(${Math.round(140+60*p)},${Math.round(190-60*p)},${Math.round(230-150*p)},.45)`; ctx.beginPath(); ctx.ellipse(cx,378,170,36,0,0,7); ctx.fill();
+    ctx.fillStyle='#8f969e'; ctx.fillRect(150,362,220,14); ctx.beginPath(); ctx.moveTo(370,362); ctx.lineTo(405,369); ctx.lineTo(370,376); ctx.fill(); rr(140,352,12,34,3); ctx.fill(); line([[155,365],[365,365]],'rgba(255,255,255,.6)',2);
+    const n=Math.round(46*ease(p)); for (let i=0;i<n;i++){ const x=148+rnd(i)*250, y=360+rnd(i+3)*20; circ(x,y,3+rnd(i+6)*4*(0.5+p), i%3?'#a24c1f':'#c96a2c'); }
+    const fl=Math.round(16*clamp((p-0.4)/0.6)); for (let i=0;i<fl;i++) circ(170+rnd(i+20)*220, 392+rnd(i+21)*10, 2.5, '#a8501f');
+    T(p<0.2?'shiny iron nail in water':'flaky orange-brown rust',cx,300,{size:14,w:600,a:'center'});
+  }
+  else if (c.id==='toast'){
+    ctx.fillStyle='#4a4f56'; rr(cx-170,130,340,40,8); ctx.fill(); for (let i=0;i<5;i++) line([[cx-150+i*75,175],[cx-120+i*75,175]],`rgba(240,${80+40*Math.sin(t*3+i)},40,1)`,5);
+    T('grill (hot)',cx,123,{size:13,a:'center',c:muted,w:600});
+    const k=ease(p), crust=mix('#d9b277','#5a3014',k), inner=mix('#f6e6bf','#a4622a',k);
+    ctx.fillStyle=crust; ctx.beginPath(); ctx.moveTo(cx-100,410); ctx.lineTo(cx-100,250); ctx.bezierCurveTo(cx-140,240,cx-120,190,cx-60,195); ctx.bezierCurveTo(cx-30,175,cx+30,175,cx+60,195); ctx.bezierCurveTo(cx+120,190,cx+140,240,cx+100,250); ctx.lineTo(cx+100,410); ctx.closePath(); ctx.fill();
+    ctx.fillStyle=inner; ctx.beginPath(); ctx.moveTo(cx-88,400); ctx.lineTo(cx-88,255); ctx.bezierCurveTo(cx-120,240,cx-105,205,cx-58,208); ctx.bezierCurveTo(cx-28,190,cx+28,190,cx+58,208); ctx.bezierCurveTo(cx+105,205,cx+120,240,cx+88,255); ctx.lineTo(cx+88,400); ctx.closePath(); ctx.fill();
+    for (let i=0;i<14;i++) circ(cx-70+rnd(i)*140,230+rnd(i+2)*150,2+rnd(i+5)*2,mix('#e8d29f','#7a4219',k));
+    if (p>0.3) for (let i=0;i<4;i++){ const ph=(t*0.5+i/4)%1; ctx.fillStyle=`rgba(170,170,170,${0.4*(1-ph)})`; ctx.beginPath(); ctx.arc((i%2?cx+130:cx-130)+Math.sin(t+i)*8,330-ph*120,8+ph*10,0,7); ctx.fill(); }
+    T(p<0.3?'bread':'toast: brown, with a new smell',cx,440,{size:14,w:600,a:'center'});
+  }
+  else if (c.id==='silver'){
+    const sx=90,sy=125; circ(sx,sy,26,'#ffcf3a'); for (let i=0;i<10;i++){ const a=i*Math.PI/5+t*0.3; line([[sx+Math.cos(a)*34,sy+Math.sin(a)*34],[sx+Math.cos(a)*48,sy+Math.sin(a)*48]],'#ffcf3a',3); }
+    for (let i=0;i<4;i++){ const ph=(t*0.6+i/4)%1; ctx.globalAlpha=0.35; arrow(sx+40+ph*40,sy+40+ph*60,sx+70+ph*120,sy+80+ph*170,'#f0b400',2); ctx.globalAlpha=1; }
+    ctx.fillStyle='rgba(200,220,235,.4)'; ctx.strokeStyle=GLASS; ctx.lineWidth=2; ctx.beginPath(); ctx.ellipse(310,380,170,36,0,0,7); ctx.fill(); ctx.stroke(); ctx.lineWidth=1;
+    const dark=mix('#f7f7f5','#5d4c68',ease(p*1.1));
+    ctx.save(); ctx.beginPath(); ctx.ellipse(310,378,145,24,0,0,7); ctx.clip(); ctx.fillStyle=dark; ctx.fillRect(160,350,150,60); ctx.fillStyle='#f7f7f5'; ctx.fillRect(310,350,160,60); ctx.restore();
+    const lift=ease((p-0.85)/0.12); ctx.globalAlpha=1-0.7*lift; ctx.fillStyle='#3d4650'; ctx.beginPath(); ctx.moveTo(306,346-lift*70); ctx.lineTo(470,346-lift*70); ctx.lineTo(462,370-lift*70); ctx.lineTo(298,370-lift*70); ctx.closePath(); ctx.fill(); ctx.globalAlpha=1;
+    T('card (keeps the light out)',385,330-lift*70,{size:13,a:'center',c:muted,w:600});
+    T(p<0.3?'white silver chloride':'in the light: grey-purple',220,440,{size:14,w:600,a:'center'}); if (p>0.9) T('covered: still white',410,440,{size:14,w:600,a:'center'});
+  }
+  else if (c.id==='ppt'){
+    const add=clamp(p/0.55), settle=ease((p-0.55)/0.45);
+    beaker(cx-80,210,160,200,265-12*add,`rgba(70,140,225,${0.42-0.15*settle})`,()=>{ const n=Math.round(90*add); for (let i=0;i<n;i++){ const x=cx-74+rnd(i)*148+Math.sin(t*1.5+i)*3*(1-settle), y0=268+rnd(i+11)*130, y1=392+rnd(i+13)*16; circ(x,y0+(y1-y0)*settle,3.2,'rgba(150,200,250,.95)','rgba(60,120,200,.6)',1); } });
+    ctx.fillStyle='#d55'; rr(cx-14,92,28,30,10); ctx.fill(); ctx.fillStyle=GLASSF; ctx.strokeStyle=GLASS; ctx.lineWidth=2; ctx.fillRect(cx-6,120,12,60); ctx.strokeRect(cx-6,120,12,60); ctx.lineWidth=1;
+    if (p<0.55){ const ph=(t*2)%1; circ(cx,182+ph*(260-182),4,'rgba(220,235,245,.95)',GLASS,1); }
+    T('blue copper(II) sulfate solution',cx-110,450,{size:13,w:600,a:'left',c:muted}); T('colourless sodium hydroxide',cx+20,104,{size:13,w:600,c:muted});
+    if (p>0.3) T('cloudy blue solid: a precipitate',cx,190,{size:14,w:600,a:'center'});
+  }
+}
+
+function drawClassify(dt){
+  const c=CH[cur]; if (running) tC+=dt; const p=clamp(tC/c.dur);
+  const fg=css('--fg'), muted=css('--muted'), line_=css('--line'), acc=css('--accent'), good=css('--good'), hot=css('--hot');
+  ctx.clearRect(0,0,W,H);
+  // tiles
+  if (layer('tiles')) CH.forEach((ch,i)=>{ const x=12+i*80, y=6; rr(x,y,76,58,8); ctx.fillStyle=i===cur?'rgba(31,111,235,.12)':css('--bg'); ctx.fill(); ctx.strokeStyle=i===cur?acc:line_; ctx.lineWidth=i===cur?3:1; ctx.stroke(); ctx.lineWidth=1;
+    T(ch.icon,x+38,y+30,{size:24,a:'center',b:'middle',fam:'system-ui'}); const a=answers[ch.id]; if (a) T(a===ch.k?'✓':'✗',x+64,y+16,{size:15,w:700,a:'center',c:a===ch.k?good:hot}); T(String(i+1),x+10,y+52,{size:13,c:muted}); });
+  // stage box
+  rr(BOX.x,BOX.y,BOX.w,BOX.h,10); ctx.fillStyle=css('--bg'); ctx.fill(); ctx.strokeStyle=line_; ctx.stroke();
+  T(c.name,BOX.x+14,BOX.y+28,{size:20,w:700,fam:'Bricolage Grotesque'}); T('Started by: '+c.trig,BOX.x+14,BOX.y+50,{size:14,c:muted});
+  ctx.save(); rr(BOX.x,BOX.y,BOX.w,BOX.h,10); ctx.clip(); ctx.translate(0,28); anim(c,p,tC); ctx.restore();
+  if (layer('clock')){ ctx.fillStyle=css('--panel'); rr(BOX.x+BOX.w-120,BOX.y+10,108,28,6); ctx.fill(); T('⏱ '+c.clock(p),BOX.x+BOX.w-66,BOX.y+29,{size:14,w:600,a:'center',fam:'IBM Plex Mono'}); }
+  // answer card
+  const X=566, Y=74, CW=322; rr(X,Y,CW,BOX.h,10); ctx.fillStyle=css('--panel'); ctx.fill(); ctx.strokeStyle=line_; ctx.stroke();
+  const a=answers[c.id];
+  if (!a || !layer('card')){
+    T('Physical or chemical?',X+14,Y+30,{size:17,w:700,fam:'Bricolage Grotesque'});
+    let y=wrap('Watch the change. Then ask yourself:',X+14,Y+60,CW-28,19,{c:muted});
+    y=wrap('• Is a new substance formed?',X+14,y+28,CW-28,19); y=wrap('• Is it easy to reverse?',X+14,y+24,CW-28,19);
+    y=wrap(a?'You have answered. Turn on the signs card in Show / hide to see why.':'Then choose Physical change or Chemical change in the panel.',X+14,y+34,CW-28,19,{c:a?muted:acc,w:600});
+  } else {
+    const ok=a===c.k; T(ok?'✓ Correct':'✗ Not quite',X+14,Y+30,{size:18,w:700,c:ok?good:hot});
+    T('This is a '+(c.k==='C'?'CHEMICAL':'PHYSICAL')+' change.',X+14,Y+54,{size:15,w:600});
+    T('Signs of a chemical change:',X+14,Y+84,{size:14,w:600,c:muted});
+    SIGNS.forEach(([k,s],i)=>{ const yes=c.s.includes(k), yy=Y+108+i*24; T(yes?'✓':'–',X+22,yy,{size:16,w:700,a:'center',c:yes?good:muted}); T(s,X+38,yy,{size:14,c:yes?fg:muted}); });
+    let y=Y+108+5*24+10; T('Easy to reverse? '+(c.rv?'Yes':'No'),X+14,y,{size:15,w:700,c:c.rv?good:hot}); y=wrap(c.rev,X+14,y+21,CW-28,18,{size:14,c:muted});
+    if (c.eq){ y+=28; T('Word equation:',X+14,y,{size:14,w:600,c:muted}); wrap(c.eq,X+14,y+20,CW-28,19,{size:14,w:600}); }
+  }
+  // explanation under the animation
+  if (layer('note')){ const msg=a?c.note:'Tip: a chemical change forms a new substance. Look for a gas, a colour change, heat or light given out, or a precipitate. Then think: can it easily be reversed?'; wrap(msg,14,BOX.y+BOX.h+30,870,20,{size:15,c:a?fg:muted}); }
+  const done=CH.filter(ch=>answers[ch.id]).length, sc=CH.filter(ch=>answers[ch.id]===ch.k).length;
+  $('rScore').textContent=sc; $('rDone').textContent=done+' / '+CH.length;
+  if (done===CH.length && layer('note')) T(`All done: ${sc} out of ${CH.length} correct.`,886,BOX.y+BOX.h+92,{size:15,w:700,a:'right',c:acc});
+}
+
+// =============================================================== MODE 2: MASS IS CONSERVED
+const ATOM={Ca:['calcium','#9fb3cf'],C:['carbon','#3a3a3a'],O:['oxygen','#e04b3a'],H:['hydrogen','#f2f2f2'],Cl:['chlorine','#53b84f'],Mg:['magnesium','#b7b9c9'],Cu:['copper','#c46a2b'],S:['sulfur','#e8c62e'],Na:['sodium','#8e6bd1']};
+const RX={
+  marble:{eq:'calcium carbonate + hydrochloric acid → calcium chloride + water + carbon dioxide', open:[155.00,-2.20], closed:[156.50,0],
+    before:[['calcium carbonate',[['Ca',-14,0],['C',8,0],['O',8,-20],['O',28,6],['O',2,19]]],['hydrochloric acid',[['H',-10,0],['Cl',10,0]]],['hydrochloric acid',[['H',-10,0],['Cl',10,0]]]],
+    after:[['calcium chloride',[['Cl',-20,0],['Ca',0,0],['Cl',20,0]]],['water',[['H',-15,9],['O',0,0],['H',15,9]]],['carbon dioxide',[['O',-19,0],['C',0,0],['O',19,0]]]],
+    openNote:'The carbon dioxide escapes into the air, so the open reading falls.', closedNote:'The balloon traps the carbon dioxide, so nothing leaves and the reading stays the same.'},
+  mg:{eq:'magnesium + oxygen → magnesium oxide', open:[32.40,1.60], closed:[252.40,0],
+    before:[['magnesium',[['Mg',0,0]]],['magnesium',[['Mg',0,0]]],['oxygen',[['O',-9,0],['O',9,0]]]],
+    after:[['magnesium oxide',[['Mg',-10,0],['O',10,0]]],['magnesium oxide',[['Mg',-10,0],['O',10,0]]]],
+    openNote:'Oxygen from the air joins on, so the open reading rises.', closedNote:'The oxygen was already inside the sealed flask, so the reading stays the same.'},
+  ppt:{eq:'copper(II) sulfate + sodium hydroxide → copper(II) hydroxide + sodium sulfate', open:[120.00,0], closed:[121.20,0],
+    before:[['copper(II) sulfate',[['Cu',-30,0],['O',-12,0],['S',6,0],['O',6,-19],['O',25,0],['O',6,19]]],['sodium hydroxide',[['Na',-17,0],['O',2,0],['H',18,0]]],['sodium hydroxide',[['Na',-17,0],['O',2,0],['H',18,0]]]],
+    after:[['copper(II) hydroxide',[['H',-33,0],['O',-17,0],['Cu',0,0],['O',17,0],['H',33,0]]],['sodium sulfate',[['Na',-32,0],['O',-14,0],['S',4,0],['O',4,-19],['O',22,0],['Na',40,0],['O',4,19]]]],
+    openNote:'No gas is made and nothing gets in or out, so the reading stays the same.', closedNote:'Nothing gets in or out, so the reading stays the same.'},
+};
+let tM=0;
+function layout(mols,x0,x1,cy){ // spread molecules across x0..x1; returns {atoms:[{el,x,y}], labels:[{name,x}]}
+  const out={atoms:[],labels:[]}; const n=mols.length; mols.forEach(([name,atoms],i)=>{ const mx=x0+(x1-x0)*(i+0.5)/n; atoms.forEach(([el,dx,dy])=>out.atoms.push({el,x:mx+dx,y:cy+dy})); out.labels.push({name,x:mx}); }); return out; }
+function balance(cx,reading,delta,title,note){
+  const muted=css('--muted');
+  T(title,cx,28,{size:16,w:700,a:'center'});
+  ctx.fillStyle='#cfd5dc'; rr(cx-125,244,250,62,8); ctx.fill(); ctx.strokeStyle='#9aa3ad'; ctx.stroke(); ctx.fillStyle='#aeb6bf'; rr(cx-105,234,210,12,4); ctx.fill();
+  ctx.fillStyle='#1d2a21'; rr(cx-78,256,156,38,6); ctx.fill(); T(reading.toFixed(2)+' g',cx,284,{size:24,w:500,a:'center',fam:'IBM Plex Mono',c:'#7dfa9c'});
+  if (layer('change')){ const col=Math.abs(delta)<0.005?css('--good'):css('--hot'); T('change: '+(delta>0.004?'+':delta<-0.004?'−':'')+Math.abs(delta).toFixed(2)+' g',cx,330,{size:15,w:700,a:'center',c:col});
+    const lines=[]; ctx.font='13px IBM Plex Sans, sans-serif'; let ln=''; for (const wd of note.split(' ')){ const tt=ln?ln+' '+wd:wd; if (ctx.measureText(tt).width>400&&ln){ lines.push(ln); ln=wd; } else ln=tt; } lines.push(ln); lines.forEach((l,i)=>T(l,cx,350+i*16,{size:13,a:'center',c:muted})); }
+}
+function drawMass(dt){
+  const r=RX[$('rxn').value]; if (running) tM+=dt; const prog=1-Math.exp(-Math.max(0,tM)/2.6), rate=Math.exp(-Math.max(0,tM)/2.6)/2.6*(tM>0?1:0);
+  const fg=css('--fg'), muted=css('--muted'), line_=css('--line');
+  ctx.clearRect(0,0,W,H);
+  const LX=225, RXc=675, rx=$('rxn').value;
+  line([[450,10],[450,370]],line_,1,[4,6]);
+  const oR=r.open[0]+r.open[1]*prog, cR=r.closed[0];
+  // containers
+  if (rx==='marble'){
+    for (const [cx,closed] of [[LX,false],[RXc,true]]){
+      flask(cx,128,34,30,150,234,188,'rgba(215,230,240,.6)',()=>{ for (let i=0;i<5;i++){ const s=1-0.55*prog; ctx.fillStyle='#ecebe6'; ctx.strokeStyle='#9d998e'; ctx.beginPath(); ctx.ellipse(cx-44+i*22,232-8*s,11*s,8*s,0.3*i,0,7); ctx.fill(); ctx.stroke(); } bubbles(cx-60,188,120,44,Math.round(30*rate*2.6),tM,2,3.5,'rgba(255,255,255,.95)',closed?5:9); });
+      if (closed){ const inf=prog; ctx.fillStyle='rgba(230,80,80,.88)'; ctx.beginPath(); ctx.ellipse(cx+12*(1-inf),104-22*inf,13+24*inf,16+28*inf,0.5*(1-inf),0,7); ctx.fill(); ctx.fillRect(cx-12,110,24,18); ctx.fillStyle='#b53a3a'; ctx.fillRect(cx-19,124,38,10);
+        lbl('balloon traps the gas',cx+30,90,cx+80,70); }
+      else { if (rate*2.6>0.04) for (let i=0;i<10;i++){ const ph=(tM*0.5+i/10)%1; const x=cx+Math.sin(i*2+tM)*10+ph*(rnd(i)-0.5)*160, y=124-ph*78; ctx.globalAlpha=1-ph; circ(x-5,y,3.5,ATOM.O[1]); circ(x,y,3.5,ATOM.C[1]); circ(x+5,y,3.5,ATOM.O[1]); ctx.globalAlpha=1; }
+        if (tM>0) lbl('carbon dioxide escapes',cx+20,90,cx+70,70); }
+    }
+    lbl('marble chips',LX-40,222,LX-120,200); lbl('acid',RXc-50,200,RXc-120,180);
+  } else if (rx==='mg'){
+    // open crucible: oxygen from the air joins
+    ctx.fillStyle='#d8d2c6'; ctx.beginPath(); ctx.moveTo(LX-50,170); ctx.lineTo(LX+50,170); ctx.lineTo(LX+34,232); ctx.lineTo(LX-34,232); ctx.closePath(); ctx.fill(); ctx.strokeStyle='#a39a88'; ctx.lineWidth=2; ctx.stroke(); ctx.lineWidth=1;
+    const glow=tM>0&&prog<0.97?1:0; if (glow){ const g=ctx.createRadialGradient(LX,190,2,LX,190,60); g.addColorStop(0,'rgba(255,255,255,1)'); g.addColorStop(1,'rgba(255,255,240,0)'); ctx.fillStyle=g; ctx.beginPath(); ctx.arc(LX,190,60,0,7); ctx.fill(); }
+    ctx.fillStyle=mix('#a7adb5','#f4f4f0',prog); ctx.fillRect(LX-26,200,52,10);
+    if (tM>0&&prog<0.97) for (let i=0;i<8;i++){ const ph=(tM*0.6+i/8)%1; const x=LX-120+i*30+ (LX-(LX-120+i*30))*ph, y=90+ph*100; ctx.globalAlpha=Math.min(1,(1-ph)*2); circ(x-4,y,4,ATOM.O[1]); circ(x+4,y,4,ATOM.O[1]); ctx.globalAlpha=1; }
+    if (layer('labels')) T('oxygen from the air joins on',LX,62,{size:13,w:600,a:'center',c:css('--muted')}); lbl('crucible',LX+45,200,LX+90,180);
+    // sealed flask
+    flask(RXc,110,34,34,170,234,null,null,()=>{}); ctx.fillStyle='#4b4f55'; ctx.fillRect(RXc-20,100,40,16);
+    ctx.fillStyle=mix('#a7adb5','#f4f4f0',prog); ctx.fillRect(RXc-30,220,60,8); if (tM>0&&prog<0.97){ const g=ctx.createRadialGradient(RXc,215,2,RXc,215,46); g.addColorStop(0,'rgba(255,255,255,1)'); g.addColorStop(1,'rgba(255,255,240,0)'); ctx.fillStyle=g; ctx.beginPath(); ctx.arc(RXc,215,46,0,7); ctx.fill(); }
+    const nO=Math.round(8*(1-prog)); for (let i=0;i<nO;i++){ const x=RXc-50+rnd(i)*100+Math.sin(tM*2+i)*6, y=160+rnd(i+5)*50; circ(x-4,y,4,ATOM.O[1]); circ(x+4,y,4,ATOM.O[1]); }
+    lbl('sealed flask of air',RXc+40,150,RXc+90,120); lbl('magnesium',RXc-30,224,RXc-110,200);
+  } else {
+    for (const [cx,closed] of [[LX,false],[RXc,true]]){
+      const mixd=clamp(prog*1.4);
+      flask(cx,128,34,30,150,234,196-6*mixd,mix('#7fb0e8','#9cc6ef',mixd),()=>{ const n=Math.round(70*mixd); for (let i=0;i<n;i++) circ(cx-55+rnd(i)*110,200+rnd(i+3)*30+prog*4,2.8,'rgba(150,200,250,.95)','rgba(60,120,200,.6)',1); });
+      ctx.save(); ctx.translate(cx+20,226); ctx.rotate(-mixd*1.2); ctx.fillStyle=GLASSF; ctx.strokeStyle=GLASS; ctx.lineWidth=2; ctx.fillRect(-7,-60,14,60); ctx.strokeRect(-7,-60,14,60); ctx.fillStyle='rgba(235,240,245,.9)'; ctx.fillRect(-6,-40+38*mixd,12,40-38*mixd); ctx.restore(); ctx.lineWidth=1;
+      if (closed){ ctx.fillStyle='#4b4f55'; ctx.fillRect(cx-20,118,40,16); }
+    }
+    lbl('small tube of sodium hydroxide',LX+30,180,LX+60,120); lbl('stopper',RXc+20,124,RXc+70,100);
+  }
+  balance(LX,oR,oR-r.open[0],'Open container',r.openNote);
+  balance(RXc,cR,0,rx==='mg'?'Closed: sealed flask':'Closed container',r.closedNote);
+  $('rOpen').textContent=(oR-r.open[0]>0.004?'+':oR-r.open[0]<-0.004?'−':'')+Math.abs(oR-r.open[0]).toFixed(2)+' g'; $('rClosed').textContent='0.00 g';
+  if (layer('eqn')){ T(r.eq,450,396,{size:TW(r.eq,{size:17,w:700})>860?15:17,w:700,a:'center',c:fg}); }
+  // particle view
+  if (layer('particles')){
+    const top=410; rr(12,top,876,202,10); ctx.fillStyle=css('--bg'); ctx.fill(); ctx.strokeStyle=line_; ctx.stroke();
+    T('Particle view: the atoms are rearranged. None are created or destroyed.',26,top+24,{size:14,w:600});
+    const cy=top+92, B=layout(r.before,30,400,cy), A=layout(r.after,500,870,cy);
+    const mv=ease((prog-0.1)/0.6);
+    T('Before (reactants)',215,top+50,{size:14,w:700,a:'center',c:muted}); T('After (products)',685,top+50,{size:14,w:700,a:'center',c:muted}); arrow(420,cy,480,cy,muted,3);
+    // pair atoms of each element in order
+    const used={}; const pairs=B.atoms.map(a=>{ used[a.el]=used[a.el]||0; const list=A.atoms.filter(b=>b.el===a.el); const b=list[used[a.el]++]; return [a,b]; });
+    for (const [a] of pairs) circ(a.x,a.y,9,'rgba(150,160,170,.18)','rgba(0,0,0,.12)',1);
+    for (const [a,b] of pairs){ const jx=Math.sin(tM*6+a.x)*1.2*(1-mv), x=a.x+(b.x-a.x)*mv+jx, y=a.y+(b.y-a.y)*mv; const col=ATOM[a.el][1]; circ(x,y,9,col,a.el==='H'?'#999':'rgba(0,0,0,.35)',1.2); }
+    ctx.globalAlpha=Math.max(0.45,1-mv); B.labels.forEach(l=>T(l.name,l.x,cy+44,{size:13,a:'center',c:muted,w:600})); ctx.globalAlpha=mv; A.labels.forEach(l=>T(l.name,l.x,cy+44,{size:13,a:'center',c:muted,w:600})); ctx.globalAlpha=1;
+    // atom counts
+    const els=[...new Set(B.atoms.map(a=>a.el))]; let x=26; const y=top+186; T('Count the atoms:',x,y,{size:14,w:600}); x+=TW('Count the atoms:',{size:14,w:600})+14;
+    els.forEach(el=>{ const nb=B.atoms.filter(a=>a.el===el).length, na=A.atoms.filter(a=>a.el===el).length; circ(x+8,y-5,7,ATOM[el][1],el==='H'?'#999':null); const s=`${ATOM[el][0]} ${nb} → ${na}`; T(s,x+20,y,{size:14}); x+=TW(s,{size:14})+40; });
+  }
+}
+
+// =============================================================== MODE 3: HEATING
+let tH=0, sub='comb', flameK=1, lime=0, cobalt=0, conv=0, gasT=0;
+const COMB_PATH=[[110,256],[110,190],[300,190],[300,380],[360,380],[360,190],[530,190],[530,410],[530,190]]; // drawn path; particles follow the first part
+function along(pts,s){ let L=0; const seg=[]; for (let i=1;i<pts.length;i++){ const d=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]); seg.push(d); L+=d; } let d=s*L; for (let i=0;i<seg.length;i++){ if (d<=seg[i]){ const f=d/seg[i]; return [pts[i][0]+(pts[i+1][0]-pts[i][0])*f, pts[i][1]+(pts[i+1][1]-pts[i][1])*f]; } d-=seg[i]; } return pts[pts.length-1]; }
+function resetHeat(){ tH=0; flameK=1; lime=0; cobalt=0; conv=0; gasT=0; }
+function bandEq(items,y,show){ // items: [[text,col,sub,alpha]] with '+' '→' strings
+  ctx.font='600 15px IBM Plex Sans, sans-serif'; let total=0; const ws=items.map(it=>typeof it==='string'?TW(it,{size:20,w:700})+18:Math.max(TW(it[0],{size:15,w:600})+20,it[2]?TW(it[2],{size:13})+8:0)+12); total=ws.reduce((a,b)=>a+b,0); let x=450-total/2;
+  items.forEach((it,i)=>{ if (typeof it==='string'){ T(it,x+ws[i]/2,y+2,{size:20,w:700,a:'center',c:css('--muted')}); } else { const cw=TW(it[0],{size:15,w:600})+20, off=(ws[i]-12-cw)/2; chip(it[0],x+6+off,y,it[1],{alpha:it[3]??1,tc:it[4]||'#fff'}); if (it[2]){ ctx.globalAlpha=it[3]??1; T(it[2],x+6+(ws[i]-12)/2,y+30,{size:13,a:'center',c:css('--muted')}); ctx.globalAlpha=1; } } x+=ws[i]; });
+}
+function drawHeat(dt){
+  const fg=css('--fg'), muted=css('--muted'), line_=css('--line');
+  ctx.clearRect(0,0,W,H);
+  if (sub==='comb'){
+    const noAir=$('noAir').checked, methane=$('fuel').value==='methane';
+    if (running){ tH+=dt; flameK += ((noAir?0:1)-flameK)*Math.min(1,dt*(noAir?0.9:3)); if (flameK<0.03&&noAir) flameK=0; const rate=flameK*dt; lime=clamp(lime+rate/14); cobalt=clamp(cobalt+rate/10); gasT+=dt*flameK; }
+    T('Testing the products of combustion',16,34,{size:18,w:700,fam:'Bricolage Grotesque'}); T('The pump draws the gases from the flame through the two tests.',16,58,{size:14,c:muted});
+    bench(470);
+    // fuel
+    if (methane){ bunsen(110,470,flameK,tH,1.1); }
+    else { ctx.fillStyle='#f3ecd9'; ctx.strokeStyle='#cbbf9f'; rr(94,398,32,72,3); ctx.fill(); ctx.stroke(); line([[110,398],[110,388]],'#333',2); if (flameK>0.02){ const h=(34+3*Math.sin(tH*20))*flameK; flameShape(110,392,h,10*Math.sqrt(flameK),'rgba(255,190,40,.9)','rgba(255,240,170,.95)'); } }
+    // funnel + tubes
+    ctx.strokeStyle=GLASS; ctx.lineWidth=2.5; ctx.fillStyle=GLASSF; ctx.beginPath(); ctx.moveTo(45,330); ctx.lineTo(102,262); ctx.lineTo(102,196); ctx.lineTo(118,196); ctx.lineTo(118,262); ctx.lineTo(175,330); ctx.stroke(); ctx.lineWidth=1;
+    line([[110,196],[110,184],[300,184],[300,300]],GLASS,8); line([[110,196],[110,184],[300,184],[300,300]],'rgba(225,238,248,1)',4);
+    // U-tube in ice
+    beaker(262,290,136,150,318,'rgba(160,205,240,.45)',()=>{ for (let i=0;i<8;i++){ ctx.fillStyle='rgba(255,255,255,.85)'; ctx.strokeStyle='#9cc'; rr(270+rnd(i)*110,322+rnd(i+3)*100,18,16,3); ctx.fill(); ctx.stroke(); } });
+    ctx.strokeStyle=GLASS; ctx.lineWidth=16; ctx.lineCap='round'; ctx.beginPath(); ctx.moveTo(300,250); ctx.lineTo(300,380); ctx.arc(330,380,30,Math.PI,0,true); ctx.lineTo(360,250); ctx.stroke(); ctx.strokeStyle='rgba(235,244,250,1)'; ctx.lineWidth=11; ctx.stroke(); ctx.lineCap='butt'; ctx.lineWidth=1;
+    // water collecting at the bottom of the U
+    if (cobalt>0.05){ ctx.strokeStyle='rgba(110,170,230,.8)'; ctx.lineWidth=9; ctx.beginPath(); ctx.arc(330,380,30,Math.PI*(0.95-0.3*cobalt),Math.PI*(0.05+0.3*cobalt),true); ctx.stroke(); ctx.lineWidth=1; }
+    // cobalt chloride paper in the right arm
+    ctx.fillStyle=mix('#3f6fd8','#f07ca6',cobalt); ctx.fillRect(355,262,10,46);
+    line([[360,250],[360,184],[530,184],[530,420]],GLASS,8); line([[360,250],[360,184],[530,184],[530,420]],'rgba(225,238,248,1)',4);
+    // limewater
+    tube(507,250,46,200,320,mix('#e6f1f8','#f4f4ef',lime),()=>{ if (lime>0.05){ ctx.fillStyle=`rgba(255,255,255,${0.85*lime})`; ctx.fillRect(507,320,46,140); } if (flameK>0.05) bubbles(515,325,30,95,Math.round(10*flameK),tH,1.6,3.5,'rgba(120,120,120,.8)',4); });
+    line([[553,262],[600,262],[600,184],[740,184]],GLASS,8); line([[553,262],[600,262],[600,184],[740,184]],'rgba(225,238,248,1)',4); ctx.fillStyle='#4b4f55'; ctx.fillRect(503,244,54,16);
+    ctx.fillStyle='#6d7680'; rr(740,150,120,80,10); ctx.fill(); T('suction',800,184,{size:14,w:600,a:'center',c:'#fff'}); T('pump',800,204,{size:14,w:600,a:'center',c:'#fff'}); for (let i=0;i<3;i++){ const ph=(tH*1.2+i/3)%1; arrow(610+ph*110,176,630+ph*110,176,'rgba(120,130,140,.6)',2); }
+    // moving gas particles
+    if (layer('flow') && gasT>0){ for (let i=0;i<22;i++){ const s=((gasT*0.11+i/22)%1); const isWater=i%2===0; if (isWater && s>0.48) continue; const [x,y]=along(COMB_PATH.slice(0,8),s*0.86); circ(x,y,4.5,isWater?'#4f9be8':'#555'); } }
+    if (layer('flow')){ circ(620,420,6,'#555'); T('carbon dioxide',632,425,{size:13,c:muted}); circ(620,444,6,'#4f9be8'); T('water vapour',632,449,{size:13,c:muted}); }
+    lbl(methane?'methane (fuel) burning':'candle wax (fuel) burning',methane?150:126,methane?440:430,184,456); lbl('funnel',160,315,200,345); lbl('ice and water (cools the gases)',398,420,420,452);
+    if (layer('labels')){ line([[366,282],[402,300]],css('--muted'),1); T('blue cobalt',406,300,{size:13,w:600,c:muted}); T('chloride paper',406,316,{size:13,w:600,c:muted}); } lbl('limewater',553,380,590,360);
+    if (flameK<0.05 && noAir) T('No oxygen: the flame goes out. No combustion.',450,120,{size:17,w:700,a:'center',c:css('--hot')});
+    if (layer('eqn')){ T('REACTANTS',190,498,{size:13,w:700,a:'center',c:muted}); T('PRODUCTS',640,498,{size:13,w:700,a:'center',c:muted});
+      bandEq([[methane?'methane (fuel)':'wax (fuel)','#8a6d3b'],'+',['oxygen','#d0453a',''],'→',['carbon dioxide','#555','turns limewater chalky',0.25+0.75*lime],'+',['water','#2f7fd0','turns cobalt chloride paper pink',0.25+0.75*cobalt]],530); }
+    $('rH1L').textContent='Cobalt chloride paper'; $('rH1').textContent=cobalt>0.6?'pink (water)':cobalt>0.2?'turning pink':'blue'; $('rH2').textContent=lime>0.6?'chalky (milky)':lime>0.2?'turning chalky':'clear';
+  } else {
+    const zn=$('carb').value==='zn';
+    if (running){ tH+=dt; conv=clamp(conv+dt/14); gasT+=dt; lime=clamp(lime+(conv<1&&tH>2?dt/9:0)); }
+    bench(470);
+    // clamp stand
+    T(zn?'Heating zinc carbonate':'Heating copper(II) carbonate',16,34,{size:18,w:700,fam:'Bricolage Grotesque'});
+    ctx.fillStyle='#6b6f75'; ctx.fillRect(30,180,8,290); ctx.fillRect(0,462,80,8); ctx.fillRect(30,244,226,6); ctx.fillStyle='#8a6d3b'; rr(244,254,24,52,4); ctx.fill();
+    ctx.fillStyle='#b08a5a'; ctx.fillRect(120,422,100,48); bunsen(170,422,running||conv>0?1:0,tH,1);
+    // test tube lying horizontally
+    const tx0=70, tx1=318, ty=280, tr=20;
+    ctx.save(); ctx.beginPath(); ctx.moveTo(tx1,ty-tr); ctx.lineTo(tx0+tr,ty-tr); ctx.arc(tx0+tr,ty,tr,-Math.PI/2,Math.PI/2,true); ctx.lineTo(tx1,ty+tr); ctx.closePath(); ctx.fillStyle=GLASSF; ctx.fill(); ctx.clip();
+    for (let x=tx0;x<230;x+=3){ const d=Math.abs(x-170)/90; const c=clamp(conv*1.7-d*0.7); const from=zn?'#f6f6f2':'#3fae75', to=zn?(running?'#f2d34f':'#f6f6f2'):'#1d1d1d'; ctx.fillStyle=mix(from,to,c); const h=11+3*Math.sin(x*0.3); ctx.fillRect(x,ty+tr-h,3,h); }
+    ctx.restore(); ctx.strokeStyle=GLASS; ctx.lineWidth=2.5; ctx.beginPath(); ctx.moveTo(tx1,ty-tr); ctx.lineTo(tx0+tr,ty-tr); ctx.arc(tx0+tr,ty,tr,-Math.PI/2,Math.PI/2,true); ctx.lineTo(tx1,ty+tr); ctx.stroke(); ctx.lineWidth=1;
+    ctx.fillStyle='#4b4f55'; ctx.fillRect(tx1-4,ty-18,20,36);
+    line([[tx1+16,ty],[520,ty],[520,420]],GLASS,8); line([[tx1+16,ty],[520,ty],[520,420]],'rgba(225,238,248,1)',4);
+    tube(497,300,46,170,350,mix('#e6f1f8','#f4f4ef',lime),()=>{ if (lime>0.05){ ctx.fillStyle=`rgba(255,255,255,${0.85*lime})`; ctx.fillRect(497,350,46,140); } if (running && conv<1 && tH>1) bubbles(505,350,30,72,8,tH,1.6,3.5,'rgba(120,120,120,.8)',4); });
+    ctx.fillStyle='#8a6d3b'; ctx.fillRect(480,430,80,10);
+    if (layer('flow') && running && conv<1) for (let i=0;i<8;i++){ const s=(gasT*0.2+i/8)%1; const [x,y]=along([[200,ty],[tx1+16,ty],[520,ty],[520,410]],s); circ(x,y,4.5,'#555'); }
+    lbl(zn?'zinc carbonate (white)':'copper(II) carbonate (green)',140,292,170,200); lbl('limewater',543,400,580,380); lbl('heat',182,310,240,350); lbl('delivery tube',420,280,420,240);
+    if (zn && conv>0.3) T(running?'Zinc oxide is yellow when hot and white when cold.':'Cooled: zinc oxide turns white again.',16,58,{size:14,c:muted});
+    if (!zn && conv>0.3) T('The green solid turns black.',16,58,{size:14,c:muted});
+    const m0=zn?12.5:12.4, m1=zn?8.1:8.0, m=m0-(m0-m1)*conv;
+    if (layer('mass')){ ctx.fillStyle=css('--bg'); rr(640,60,240,74,8); ctx.fill(); ctx.strokeStyle=line_; ctx.stroke(); T('Mass of solid in the tube',760,84,{size:13,w:600,a:'center',c:muted}); T(m.toFixed(1)+' g',760,118,{size:24,w:500,a:'center',fam:'IBM Plex Mono'}); }
+    if (layer('mass') && conv>0.5) T(`Lost ${(m0-m).toFixed(1)} g: the carbon dioxide escaped`,760,156,{size:13,a:'center',c:muted});
+    if (layer('eqn')){ T('REACTANT',200,498,{size:13,w:700,a:'center',c:muted}); T('PRODUCTS',610,498,{size:13,w:700,a:'center',c:muted});
+      bandEq(zn?[['zinc carbonate','#9a9a92','white solid'],'→',['zinc oxide','#c9a316','yellow hot, white cold',0.25+0.75*conv],'+',['carbon dioxide','#555','turns limewater chalky',0.25+0.75*lime]]
+             :[['copper(II) carbonate','#2f9a64','green solid'],'→',['copper(II) oxide','#1d1d1d','black solid',0.25+0.75*conv],'+',['carbon dioxide','#555','turns limewater chalky',0.25+0.75*lime]],530); }
+    $('rH1L').textContent='Solid'; $('rH1').textContent=zn?(conv>0.6?(running?'yellow (hot)':'white'):'white'):(conv>0.6?'black':conv>0.15?'turning black':'green'); $('rH2').textContent=lime>0.6?'chalky (milky)':lime>0.2?'turning chalky':'clear';
+  }
+}
+
+// =============================================================== MODE 4: RUSTING
+let tR=0, rsub='exp'; const DAYS=10;
+const TUBES=[
+  {k:'A',x:135,l1:'tap water',l2:'and air',w:true,a:true,rate:1,lv:255},
+  {k:'B',x:345,l1:'boiled water,',l2:'oil layer (no air)',w:true,a:false,rate:0,lv:170},
+  {k:'C',x:555,l1:'dry air',l2:'(calcium chloride)',w:false,a:true,rate:0,lv:null},
+  {k:'D',x:765,l1:'salt water',l2:'and air',w:true,a:true,rate:2.2,lv:255},
+];
+function nail(x,yTop,len,rust,seed,vertical=true){ ctx.fillStyle='#8f969e'; ctx.fillRect(x-4,yTop,8,len); rr(x-12,yTop-6,24,8,3); ctx.fill(); ctx.beginPath(); ctx.moveTo(x-4,yTop+len); ctx.lineTo(x,yTop+len+14); ctx.lineTo(x+4,yTop+len); ctx.fill(); line([[x-1,yTop+4],[x-1,yTop+len-4]],'rgba(255,255,255,.55)',2);
+  const n=Math.round(40*rust); for (let i=0;i<n;i++) circ(x-5+rnd(i+seed)*10, yTop+rnd(i+seed+40)*(len+8), 2.5+rnd(i+seed+80)*3.5*(0.5+rust), i%3?'#a24c1f':'#c96a2c'); }
+function drawRust(dt){
+  const fg=css('--fg'), muted=css('--muted'), line_=css('--line'), good=css('--good'), hot=css('--hot');
+  if (running){ tR=Math.min(DAYS,tR+dt*0.8); }
+  ctx.clearRect(0,0,W,H);
+  const day=tR;
+  T(`Day ${Math.floor(day)} of ${DAYS}`,16,32,{size:20,w:700,fam:'Bricolage Grotesque'});
+  if (rsub==='exp'){
+    ctx.fillStyle='#b08a5a'; ctx.fillRect(40,372,820,14); ctx.fillRect(40,334,820,8);
+    TUBES.forEach((tb,i)=>{ const x=tb.x, top=110, h=290, w=64; const rust=clamp(day*tb.rate/8);
+      tube(x-w/2,top,w,h,tb.lv, tb.k==='D'?'rgba(170,200,215,.55)':'rgba(150,200,240,.5)',()=>{
+        if (tb.k==='B'){ ctx.fillStyle='rgba(240,205,80,.85)'; ctx.fillRect(x-w/2,tb.lv-18,w,18); }
+        if (tb.k==='C'){ for (let j=0;j<12;j++) circ(x-22+rnd(j+i*9)*44, top+h-12-rnd(j+i*9+3)*34, 7,'#fbfbfb','#aab',1.2); }
+        if (rust>0.2){ ctx.fillStyle=`rgba(170,90,40,${0.25*rust})`; ctx.fillRect(x-w/2,tb.lv,w,top+h-tb.lv); for (let j=0;j<Math.round(10*rust);j++) circ(x-20+rnd(j+i*3)*40, top+h-10-rnd(j+5)*8, 2.5,'#a8501f'); }
+        if (tb.k==='D'){ for (let j=0;j<10;j++){ const ph=(tR*0.05+rnd(j))%1; ctx.fillStyle='rgba(255,255,255,.7)'; ctx.fillRect(x-24+rnd(j+30)*48, tb.lv+10+ph*(top+h-tb.lv-20), 3,3); } }
+      });
+      if (tb.k==='C'){ ctx.fillStyle='#4b4f55'; rr(x-w/2-4,top-16,w+8,22,4); ctx.fill(); line([[x,top+6],[x,164]],'#888',1.5); }
+      nail(x, tb.k==='C'?170:tb.k==='B'?200:180, tb.k==='C'?130:150, rust, i*17);
+      T(tb.k,x,96,{size:20,w:700,a:'center'});
+      if (layer('labels')){ T(tb.l1,x,424,{size:14,w:600,a:'center'}); T(tb.l2,x,442,{size:14,w:600,a:'center'}); }
+      if (layer('table')){ const yy=470; chip((tb.w?'✓':'✗')+' water',x-96,yy,tb.w?'#2f7fd0':'#9aa3ad',{size:14}); chip((tb.a?'✓':'✗')+' air',x+4,yy,tb.a?'#2e9e5b':'#9aa3ad',{size:14}); }
+      if (layer('bars')){ const by=500; ctx.fillStyle=line_; rr(x-80,by,160,14,7); ctx.fill(); if (rust>0){ ctx.fillStyle='#b5541c'; rr(x-80,by,160*rust,14,7); ctx.fill(); } T(rust<0.02?'no rust':rust<0.5?'some rust':'lots of rust',x,by+34,{size:14,w:600,a:'center',c:rust<0.02?good:'#b5541c'}); }
+    });
+    if (layer('labels')){ T('oil',345-38,158,{size:13,a:'right',c:muted,w:600}); T('stopper',555+40,100,{size:13,c:muted,w:600}); }
+    $('rNeed').textContent=day>=DAYS*0.6?'oxygen and water':'?';
+  } else {
+    const ITEMS=[
+      {n:'bare iron',x:100,coat:null,r:1,h1:'rusts',h2:''},
+      {n:'painted',x:275,coat:'#c0392b',r:0,h1:'paint keeps out',h2:'oxygen and water'},
+      {n:'oiled / greased',x:450,coat:'oil',r:0,h1:'oil keeps out',h2:'oxygen and water'},
+      {n:'galvanised (zinc)',x:625,coat:'#cdd4d9',r:0,h1:'zinc coat keeps out',h2:'oxygen and water'},
+      {n:'painted, scratched',x:800,coat:'#2f6fc0',r:0,scratch:true,h1:'rust starts',h2:'at the scratch'},
+    ];
+    ITEMS.forEach((it,i)=>{ const x=it.x, rust=clamp(day/7);
+      T(it.n,x,96,{size:15,w:700,a:'center'});
+      beaker(x-58,220,116,170,300,'rgba(150,200,240,.45)');
+      ctx.fillStyle=it.coat==='oil'?'#9aa1a8':(it.coat||'#8f969e'); ctx.fillRect(x-16,130,32,240);
+      if (it.coat==='oil'){ ctx.fillStyle='rgba(235,200,70,.35)'; ctx.fillRect(x-18,128,36,244); line([[x-8,136],[x-8,364]],'rgba(255,255,255,.7)',3); }
+      if (it.coat==='#cdd4d9') for (let j=0;j<40;j++) circ(x-14+rnd(j)*28,134+rnd(j+9)*232,2,'rgba(150,160,170,.7)');
+      if (!it.coat){ const n=Math.round(60*rust); for (let j=0;j<n;j++) circ(x-15+rnd(j+i)*30,130+rnd(j+40)*240,2.5+rnd(j+80)*3*(0.5+rust),j%3?'#a24c1f':'#c96a2c'); }
+      if (it.scratch){ line([[x-14,240],[x+14,262]],'#8f969e',4); const n=Math.round(14*rust); for (let j=0;j<n;j++) circ(x-12+rnd(j+5)*24,238+rnd(j+7)*26+(j/14)*8,2.5+rnd(j)*2*rust,'#b5541c'); }
+      if (layer('labels')){ T(it.h1,x,420,{size:14,a:'center',c:it.r||it.scratch?'#b5541c':good,w:600}); if (it.h2) T(it.h2,x,438,{size:14,a:'center',c:it.r||it.scratch?'#b5541c':good,w:600}); }
+      if (layer('bars')){ const rr_=it.scratch?rust*0.3:(it.coat?0:rust); const by=470; ctx.fillStyle=line_; rr(x-60,by,120,14,7); ctx.fill(); if (rr_>0){ ctx.fillStyle='#b5541c'; rr(x-60,by,120*rr_,14,7); ctx.fill(); } }
+    });
+    if (layer('table')) T('Every piece of iron is in water and air. A coating stops oxygen and water reaching the iron.',450,522,{size:14,a:'center',c:muted});
+    $('rNeed').textContent='oxygen and water';
+  }
+  if (layer('eqn')) T('iron + oxygen + water → rust',450,rsub==='exp'?566:556,{size:18,w:700,a:'center'});
+  if (layer('resp')) T('Rusting is an oxidation. So is respiration in your cells: glucose + oxygen → carbon dioxide + water.',450,rsub==='exp'?598:590,{size:14,a:'center',c:muted});
+  $('rDay').textContent='Day '+Math.floor(day);
+}
+
+// =============================================================== frame, notice, controls
+function frame(now){ const dt=Math.min(0.05,(now-last)/1000); last=now;
+  if (mode==='classify') drawClassify(dt); else if (mode==='mass') drawMass(dt); else if (mode==='heat') drawHeat(dt); else drawRust(dt);
+  requestAnimationFrame(frame); }
+function notice(){
+  const c=CH[cur];
+  const N={
+    classify:'<b>What to notice.</b> In a <b>chemical change</b> one or more new substances are formed, and it is usually hard to reverse. Signs: a gas given off, a colour change, heat or light given out, a precipitate. In a <b>physical change</b> (melting, dissolving, cutting, boiling) no new substance is formed and it is usually easy to reverse. Chemical changes can be started by mixing, heating, light, oxygen in the air or electricity.',
+    mass:'<b>What to notice.</b> In a closed container the reading never changes: atoms are rearranged into new substances, but none are created or destroyed, so <b>mass is conserved</b>. In an open container the reading changes only when a gas escapes (it falls) or a gas from the air joins on (it rises).',
+    heat: sub==='comb' ? '<b>What to notice.</b> <b>Combustion</b>: a fuel burns in oxygen, giving out heat and light. The fuel and oxygen are the reactants. Carbon dioxide (turns limewater chalky) and water (turns blue cobalt chloride paper pink) are the products. Cut off the air and the flame goes out: oxygen is needed.'
+                       : '<b>What to notice.</b> <b>Thermal decomposition</b>: one substance breaks down into simpler substances when heated. One reactant, two products. The solid gets lighter because carbon dioxide escapes; it turns the limewater chalky.',
+    rust: rsub==='exp' ? '<b>What to notice.</b> Only the nails in A and D rust. A nail needs <b>both oxygen (air) and water</b> to rust; salt water (D) makes it rust fastest. Rusting is an <b>oxidation</b>: iron reacts with oxygen and water to form rust. Respiration in our cells is also an oxidation: glucose + oxygen → carbon dioxide + water.'
+                       : '<b>What to notice.</b> Paint, oil or grease and galvanising (a zinc coat) all stop rusting the same way: they keep oxygen and water away from the iron. Once paint is scratched, oxygen and water reach the iron and rust starts there.',
+  };
+  $('notice').innerHTML=N[mode];
+}
+const seg=(id,fn)=>$(id).addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; [...$(id).children].forEach(x=>x.setAttribute('aria-pressed',x===b)); fn(b.dataset.v); });
+function setRunning(v){ running=v; $('play').textContent=running?'❚❚ Pause':(mode==='classify'?'▶ Play':mode==='rust'?'▶ Start the days':'▶ Start'); }
+function resetMode(){ if (mode==='classify') tC=0; else if (mode==='mass') tM=0; else if (mode==='heat') resetHeat(); else tR=0; }
+seg('modeSeg',v=>{ mode=v; for (const [k,id] of [['classify','kCtl'],['mass','mCtl'],['heat','hCtl'],['rust','rCtl']]){ $(id).classList.toggle('hide',mode!==k); $(id).style.display=mode===k?'flex':''; }
+  resetMode(); setRunning(mode==='classify'); $('reset').textContent=mode==='classify'?'↺ Replay':'↺ Reset'; notice(); window.dispatchEvent(new Event('simmode')); });
+// classify controls
+$('chg').innerHTML=CH.map((c,i)=>`<option value="${i}">${i+1}. ${c.name}</option>`).join('');
+function choose(i){ cur=i; $('chg').value=i; tC=0; setRunning(true); const a=answers[CH[cur].id]; [...$('ansSeg').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===a)); }
+$('chg').addEventListener('change',()=>choose(+$('chg').value));
+seg('ansSeg',v=>{ answers[CH[cur].id]=v; });
+$('next').addEventListener('click',()=>{ let i=cur; for (let k=1;k<=CH.length;k++){ const j=(cur+k)%CH.length; if (!answers[CH[j].id]){ i=j; break; } if (k===CH.length) i=(cur+1)%CH.length; } choose(i); });
+cv.addEventListener('click',e=>{ if (mode!=='classify' || !layer('tiles')) return; const r=cv.getBoundingClientRect(), s=cv.width/r.width, x=(e.clientX-r.left)*s, y=(e.clientY-r.top)*s; if (y>6&&y<64){ const i=Math.floor((x-12)/80); if (i>=0&&i<CH.length) choose(i); } });
+// other modes
+$('rxn').addEventListener('change',()=>{ tM=0; setRunning(false); });
+seg('heatSeg',v=>{ sub=v; $('combBox').classList.toggle('hide',v!=='comb'); $('decBox').classList.toggle('hide',v!=='dec'); resetHeat(); setRunning(false); notice(); });
+$('fuel').addEventListener('change',()=>{ resetHeat(); setRunning(false); });
+$('carb').addEventListener('change',()=>{ resetHeat(); setRunning(false); });
+$('noAir').addEventListener('change',()=>{ if (!$('noAir').checked && flameK<0.05){ flameK=0.05; } if (!running) setRunning(true); });
+seg('rustSeg',v=>{ rsub=v; tR=0; setRunning(false); notice(); });
+$('play').addEventListener('click',()=>{ if (mode==='classify' && !running && tC>=CH[cur].dur) tC=0; if (mode==='rust' && !running && tR>=DAYS) tR=0; if (mode==='mass' && !running && tM>12) tM=0; setRunning(!running); });
+$('reset').addEventListener('click',()=>{ resetMode(); setRunning(mode==='classify'); });
+notice(); requestAnimationFrame(frame);
+})();
+</script>

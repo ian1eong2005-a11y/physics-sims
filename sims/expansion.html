@@ -1,0 +1,657 @@
+<title>Expansion Lab</title>
+<meta charset="utf-8">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Mono:wght@500&display=swap" media="print" onload="this.media='all'">
+<style>
+/* Layout: lab bench. Wide canvas stage on the left, instrument panel on the right; stacks on phones. */
+:root{
+  --bg:#eef1f4; --panel:#ffffff; --fg:#1d2430; --muted:#5b6675; --line:#cfd6de;
+  --accent:#1f6feb; --hot:#e4572e; --cold:#2a7de1; --ok:#2e9e5b; --warn:#d9a400;
+  --display:"Bricolage Grotesque",system-ui,sans-serif; --body:"IBM Plex Sans",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#141920;--panel:#1d242e;--fg:#e8edf3;--muted:#98a4b3;--line:#303a47;--accent:#5a9cff;--hot:#ff7a50;--cold:#5aa6ff;--ok:#4cc078;--warn:#e6c04a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#141920;--panel:#1d242e;--fg:#e8edf3;--muted:#98a4b3;--line:#303a47;--accent:#5a9cff;--hot:#ff7a50;--cold:#5aa6ff;--ok:#4cc078;--warn:#e6c04a;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:16px;line-height:1.45}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px;margin-bottom:12px}
+h1{font-family:var(--display);font-weight:700;font-size:1.5rem;margin:0;text-wrap:balance}
+.lo{font-family:var(--mono);font-size:.78rem;color:var(--muted)}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px}
+@media (max-width:820px){.wrap{grid-template-columns:1fr}}
+.stage{min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px}
+canvas{display:block;width:100%;height:auto}
+.notice{font-size:.9rem;color:var(--muted);margin:8px 2px 0}
+.notice b{color:var(--fg)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:14px;align-self:start}
+.ctl{display:flex;flex-direction:column;gap:6px}
+label,.lbl{font-size:.82rem;font-weight:600;letter-spacing:.02em;text-transform:uppercase;color:var(--muted)}
+.row{display:flex;align-items:center;gap:8px}
+input[type=range]{width:100%;accent-color:var(--accent)}
+select{font:inherit;padding:6px 8px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.seg.three{grid-template-columns:1fr 1fr 1fr}
+.seg button{font:inherit;font-size:.85rem;line-height:1.2;padding:6px 4px;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:6px;cursor:pointer}
+.seg button small{font-family:var(--mono);font-size:.72rem;color:inherit;opacity:.8}
+.seg button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+.check{display:flex;align-items:center;gap:8px;font-size:.9rem;text-transform:none;letter-spacing:0;font-weight:400;color:var(--fg)}
+.check input{accent-color:var(--accent);width:16px;height:16px;flex:none}
+.buttons{display:flex;gap:8px}
+.btn{flex:1;font:inherit;font-weight:600;padding:9px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg);cursor:pointer}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn:focus-visible,.seg button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.temps{display:grid;grid-template-columns:1fr 1fr;gap:8px;text-align:center}
+.temps div{background:var(--bg);border-radius:8px;padding:8px 4px}
+.temps span{display:block;font-family:var(--mono);font-size:1.15rem;font-variant-numeric:tabular-nums}
+.temps small{color:var(--muted);font-size:.72rem;text-transform:uppercase;letter-spacing:.04em}
+.kline{font-family:var(--mono);font-size:.8rem;color:var(--muted);text-align:center;margin-top:-6px}
+.hide{display:none !important}
+</style>
+
+<header>
+  <h1>Expansion Lab</h1>
+  <span class="lo">2021 LSS · Ch 10 · expansion and contraction of solids, liquids and gases</span>
+</header>
+
+<div class="wrap">
+  <div class="stage">
+    <canvas id="c" width="900" height="520" aria-label="Objects expanding when heated and contracting when cooled"></canvas>
+    <p class="notice" id="notice"></p>
+  </div>
+
+  <div class="panel">
+    <div class="ctl">
+      <span class="lbl">Mode</span>
+      <div class="seg" id="modeSeg">
+        <button data-v="solids" aria-pressed="true">Solids</button>
+        <button data-v="liquids" aria-pressed="false">Liquids and gases</button>
+        <button data-v="density" aria-pressed="false">Density</button>
+        <button data-v="daily" aria-pressed="false">Daily life</button>
+      </div>
+    </div>
+
+    <div class="ctl" id="solidCtl">
+      <span class="lbl">Experiment</span>
+      <div class="seg" id="solidSeg">
+        <button data-v="ball" aria-pressed="true">Ball and ring</button>
+        <button data-v="strip" aria-pressed="false">Bimetallic strip</button>
+      </div>
+    </div>
+    <div class="ctl" id="ballCtl">
+      <span class="lbl">Heat or cool</span>
+      <div class="seg" id="heatSeg">
+        <button data-v="ball" aria-pressed="true">the ball</button>
+        <button data-v="ring" aria-pressed="false">the ring</button>
+      </div>
+      <button class="btn" id="drop">Lower the ball</button>
+    </div>
+
+    <div class="ctl hide" id="densCtl">
+      <label for="dSub">On the balance</label>
+      <select id="dSub">
+        <option value="block">Metal block (aluminium)</option>
+        <option value="liquid">Coloured liquid in a cylinder</option>
+      </select>
+    </div>
+
+    <div class="ctl hide" id="dailyCtl">
+      <label for="scene">Example</label>
+      <select id="scene">
+        <option value="rails">Railway track</option>
+        <option value="bridge">Bridge</option>
+        <option value="cables">Overhead power cables</option>
+        <option value="lid">Tight metal lid on a glass jar</option>
+        <option value="glass">Hot water into a glass</option>
+      </select>
+      <label class="check" id="gapRow"><input type="checkbox" id="gap" checked> <span id="gapLbl">Leave gaps between the rails</span></label>
+    </div>
+
+    <div class="ctl">
+      <label for="temp" id="tempLbl">Temperature of the ball</label>
+      <input type="range" id="temp" min="-200" max="400" step="10" value="20">
+      <div class="seg three" id="quick">
+        <button data-v="0" aria-pressed="false">Cold</button>
+        <button data-v="1" aria-pressed="true">Room</button>
+        <button data-v="2" aria-pressed="false">Hot</button>
+      </div>
+    </div>
+    <div class="temps">
+      <div><small>Celsius</small><span id="rC">20 °C</span></div>
+      <div><small>Kelvin (SI unit)</small><span id="rK">293 K</span></div>
+    </div>
+    <div class="kline">K = °C + 273</div>
+    <div class="buttons">
+      <button class="btn primary" id="play">❚❚ Pause</button>
+      <button class="btn" id="reset">Reset</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// Show / hide layers (sims/_shared.js)
+window.SIM_LAYERS=[
+  {id:'particles',label:'Particle view',modes:['solids'],simple:true},
+  {id:'circuit',label:'Fire-alarm circuit (bimetallic strip)',modes:['solids'],simple:true},
+  {id:'compare',label:'"If not joined" bars (bimetallic strip)',modes:['solids']},
+  {id:'bars',label:'Bar chart: how much each expands',modes:['liquids'],simple:true},
+  {id:'scale',label:'Scale on the narrow tube',modes:['liquids']},
+  {id:'table',label:'Mass, volume and density table',modes:['density'],simple:true},
+  {id:'inset',label:'Why warm fluid rises (convection)',modes:['density']},
+  {id:'warn',label:'What happens message',modes:['daily'],simple:true},
+  {id:'outline',label:'Dashed outline: size at 20 °C',modes:['solids','liquids','density']},
+  {id:'labels',label:'Labels'},
+  {id:'text',label:'Key sentence',modes:['solids','liquids','density']},
+];
+(() => {
+const cv=document.getElementById('c'), ctx=cv.getContext('2d');
+const $=id=>document.getElementById(id);
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const W=900, H=520;
+
+// ---------- state
+let mode='solids', solidSub='ball', heatWhat='ball', dSub='block', scene='rails', running=true, t=0, last=performance.now();
+let lowered=false, ballY=175;
+const DEF={ball:20, ring:20, strip:20, liquids:20, density:20, rails:25, bridge:25, cables:25, lid:25, glass:25};
+let vals=Object.assign({},DEF), shown=Object.assign({},DEF);
+const CFG={
+  ball:{min:-200,max:400,step:10,pre:[-190,20,300],lbl:'Temperature of the ball'},
+  ring:{min:-200,max:400,step:10,pre:[-190,20,300],lbl:'Temperature of the ring'},
+  strip:{min:-200,max:200,step:10,pre:[-190,20,100],lbl:'Temperature of the strip'},
+  liquids:{min:0,max:100,step:5,pre:[0,20,90],lbl:'Temperature of the water bath'},
+  density:{min:0,max:100,step:5,pre:[0,20,90],lbl:'Temperature of the block'},
+  rails:{min:0,max:50,step:1,pre:[5,25,45],lbl:'Air temperature'},
+  bridge:{min:0,max:50,step:1,pre:[5,25,45],lbl:'Air temperature'},
+  cables:{min:0,max:50,step:1,pre:[5,25,45],lbl:'Air temperature'},
+  lid:{min:0,max:90,step:5,pre:[5,25,85],lbl:'Temperature of the water poured on the lid'},
+  glass:{min:0,max:100,step:5,pre:[5,25,95],lbl:'Temperature of the water poured in'},
+};
+const GAPLBL={rails:'Leave gaps between the rails', bridge:'Leave an expansion joint (with rollers)', cables:'Hang the cables with some slack', glass:'Use thin glass instead of thick'};
+let gaps={rails:true, bridge:true, cables:true, glass:false};
+function curKey(){ if (mode==='solids') return solidSub==='ball' ? heatWhat : 'strip'; if (mode==='daily') return scene; return mode; }
+
+// gas particles in the flask (Liquids and gases mode)
+const gasP=Array.from({length:14},()=>({x:(Math.random()-.5)*60,y:(Math.random()-.5)*60,a:Math.random()*6.28}));
+// fixed random spots for liquid particles (Density mode)
+const liqP=Array.from({length:42},(_,i)=>({u:((i*37)%42)/42+0.012, v:(i%7)/7+((i*13)%5)/40, ph:i*1.9}));
+// convection dots (Density mode inset)
+const loopP=Array.from({length:18},(_,i)=>i/18);
+
+// ---------- helpers
+const mix=(a,b,w)=>a.map((x,i)=>Math.round(x+(b[i]-x)*w));
+const rgb=a=>`rgb(${a.join(',')})`;
+const C_COLD=[42,125,225], C_MID=[150,160,172], C_HOT=[228,87,46];
+function tcol(c, lo=-200, mid=20, hi=300){ if (c<mid){ const w=Math.min(1,(mid-c)/(mid-lo)); return rgb(mix(C_MID,C_COLD,w**0.6)); } const w=Math.min(1,(c-mid)/(hi-mid)); return rgb(mix(C_MID,C_HOT,w**0.6)); }
+function waterCol(c){ const w=Math.max(0,Math.min(1,c/100)); return rgb(mix([120,175,235],[240,140,110],w)); }
+function txt(s,x,y,o={}){ ctx.font=`${o.w||400} ${o.s||13}px ${o.mono?'IBM Plex Mono, monospace':'IBM Plex Sans, sans-serif'}`; ctx.fillStyle=o.c||css('--fg'); ctx.textAlign=o.a||'left'; ctx.fillText(s,x,y); }
+function lines(arr,x,y,lh,o){ arr.forEach((s,i)=>txt(s,x,y+i*lh,o)); }
+function kStr(c){ return `${Math.round(c)} °C = ${Math.round(c)+273} K`; }
+function heatLines(x,y,w,c){ if (c<60) return; const n=Math.min(4,1+Math.floor((c-60)/80)); ctx.strokeStyle=css('--hot'); ctx.lineWidth=2; ctx.globalAlpha=.7;
+  for (let i=0;i<n;i++){ const xx=x-w/2+(i+0.5)*w/n; ctx.beginPath(); for (let k=0;k<=20;k++){ const yy=y-k*2; const xo=Math.sin(k*0.6+t*6+i)*4; k?ctx.lineTo(xx+xo,yy):ctx.moveTo(xx+xo,yy); } ctx.stroke(); }
+  ctx.globalAlpha=1; ctx.lineWidth=1; }
+function frost(x,y,w,c){ if (c>0) return; const n=Math.min(5,1+Math.floor(-c/50)); ctx.strokeStyle=css('--cold'); ctx.lineWidth=1.6;
+  for (let i=0;i<n;i++){ const xx=x-w/2+(i+0.5)*w/n, yy=y+((i%2)?8:0); for (let k=0;k<3;k++){ const a=k*Math.PI/3; ctx.beginPath(); ctx.moveTo(xx-6*Math.cos(a),yy-6*Math.sin(a)); ctx.lineTo(xx+6*Math.cos(a),yy+6*Math.sin(a)); ctx.stroke(); } }
+  ctx.lineWidth=1; }
+function dashed(fn){ ctx.save(); ctx.setLineDash([6,5]); ctx.strokeStyle=css('--muted'); ctx.lineWidth=1.5; fn(); ctx.restore(); }
+function header(title, note){
+  txt(title,20,28,{w:600,s:17});
+  if (note) txt(note,20,50,{c:css('--muted')});
+  txt(kStr(vals[curKey()]),885,28,{w:600,s:16,mono:true,a:'right'});
+}
+function flames(x0,x1,y,c,maxH=34){ if (c<40) return; const n=Math.max(3,Math.round((x1-x0)/26)); const s=Math.min(1,(c-30)/120); ctx.fillStyle=css('--hot'); ctx.globalAlpha=.85;
+  for (let i=0;i<n;i++){ const fx=x0+(i+0.5)*(x1-x0)/n, fl=10+maxH*s*(0.75+0.25*Math.sin(t*16+i*1.7)); ctx.beginPath(); ctx.moveTo(fx-8,y); ctx.quadraticCurveTo(fx-2,y-fl*0.6,fx,y-fl); ctx.quadraticCurveTo(fx+2,y-fl*0.6,fx+8,y); ctx.fill(); }
+  ctx.fillStyle=css('--warn'); for (let i=0;i<n;i++){ const fx=x0+(i+0.5)*(x1-x0)/n, fl=5+maxH*0.45*s*(0.75+0.25*Math.sin(t*19+i)); ctx.beginPath(); ctx.moveTo(fx-4,y); ctx.quadraticCurveTo(fx,y-fl,fx+4,y); ctx.fill(); }
+  ctx.globalAlpha=1; }
+
+// ================================================================ SOLIDS: ball and ring
+const A_VIS=3.2e-4; // size change per K, about 15 times the real value for brass so it can be seen
+const BX=300, Y_TOP=175, Y_RING=300, Y_LOW=398, RING_W=14;
+function ballGeom(){ const rb=59.5*(1+A_VIS*(shown.ball-20)), Rin=62*(1+A_VIS*(shown.ring-20)); return {rb, Rin, big: rb>=Rin-0.4}; }
+let ballState='top';
+function stepBall(dt){
+  const g=ballGeom(), target=lowered?Y_LOW:Y_TOP, above=Y_RING-g.rb*0.55, below=Y_RING+g.rb*0.55;
+  if (g.big && ballY>above+0.5 && ballY<below-0.5){ ballState='jammed'; return; }
+  let ny=ballY+Math.sign(target-ballY)*Math.min(Math.abs(target-ballY),170*dt);
+  if (g.big){ if (ballY<=above+0.5 && ny>above) ny=above; if (ballY>=below-0.5 && ny<below) ny=below; }
+  ballY=ny;
+  ballState = Math.abs(ballY-target)<0.5 ? (lowered?'through':'top') : (g.big && (Math.abs(ballY-above)<0.6||Math.abs(ballY-below)<0.6)) ? 'stuck' : 'moving';
+}
+function drawBall(){
+  const fg=css('--fg'), muted=css('--muted'), line=css('--line');
+  const g=ballGeom(), bT=vals.ball, rT=vals.ring;
+  header('Ball and ring', 'Changes in size are drawn bigger than real so you can see them.');
+  // stand
+  ctx.fillStyle=muted; ctx.fillRect(30,470,250,12); ctx.fillRect(44,80,10,392); ctx.fillRect(44,76,BX-44+4,8);
+  const ro=g.Rin+RING_W; ctx.fillRect(50,Y_RING-4,BX-ro-50+4,8);
+  // chain
+  ctx.strokeStyle=muted; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(BX,84); ctx.lineTo(BX,ballY-g.rb); ctx.stroke(); ctx.lineWidth=1;
+  // ring: far half, ball, near half
+  const ringArc=(a0,a1)=>{ ctx.strokeStyle=tcol(shown.ring); ctx.lineWidth=RING_W; ctx.beginPath(); ctx.ellipse(BX,Y_RING,g.Rin+RING_W/2,(g.Rin+RING_W/2)*0.32,0,a0,a1); ctx.stroke(); ctx.lineWidth=1; };
+  ringArc(Math.PI,2*Math.PI);
+  const grd=ctx.createRadialGradient(BX-g.rb*0.35,ballY-g.rb*0.35,4,BX,ballY,g.rb); grd.addColorStop(0,'#ffffff'); grd.addColorStop(0.25,tcol(shown.ball)); grd.addColorStop(1,rgb(mix([40,44,52],[0,0,0],0)));
+  ctx.fillStyle=grd; ctx.beginPath(); ctx.arc(BX,ballY,g.rb,0,7); ctx.fill();
+  ringArc(0,Math.PI);
+  if (layer('outline')){
+    if (Math.abs(shown.ball-20)>4) dashed(()=>{ ctx.beginPath(); ctx.arc(BX,ballY,59.5,0,7); ctx.stroke(); });
+    if (Math.abs(shown.ring-20)>4) dashed(()=>{ ctx.beginPath(); ctx.ellipse(BX,Y_RING,62,62*0.32,0,0,7); ctx.stroke(); });
+  }
+  heatLines(BX,ballY-g.rb-6,g.rb*1.4,shown.ball); frost(BX,ballY-g.rb-12,g.rb*1.6,shown.ball);
+  heatLines(BX+g.Rin+40,Y_RING-10,30,shown.ring); frost(BX+g.Rin+46,Y_RING-22,40,shown.ring);
+  if (layer('labels')){
+    txt('ball',BX-g.rb-14,ballY-4,{w:600,a:'right'}); txt(kStr(bT),BX-g.rb-14,ballY+14,{mono:true,a:'right',c:muted});
+    txt('ring',BX+ro+14,Y_RING+30,{w:600}); txt(kStr(rT),BX+ro+14,Y_RING+48,{mono:true,c:muted});
+  }
+  // status
+  const ok=css('--ok'), hot=css('--hot');
+  const msg = ballState==='stuck' ? ['Stuck! The ball is too big to pass through the ring.',hot] : ballState==='jammed' ? ['Jammed! The ball expanded while inside the ring.',hot]
+    : ballState==='through' ? ['The ball passed through the ring.',ok] : ballState==='moving' ? ['…',muted]
+    : [g.big ? 'The ball is now bigger than the hole. Lower it and see.' : 'The ball is smaller than the hole. Lower it and see.', fg];
+  txt(msg[0],30,508,{w:600,s:14,c:msg[1]});
+  // particle view of the object being heated or cooled
+  if (layer('particles')) particleBox(590,72,290,300, heatWhat==='ball'?'ball':'ring', shown[heatWhat], vals[heatWhat]);
+}
+function particleBox(x0,y0,w,h,name,c,cTarget){
+  const fg=css('--fg'), muted=css('--muted'), line=css('--line');
+  txt('Particles in the '+name+' (zoomed in)',x0,y0-12,{w:600,s:14});
+  ctx.strokeStyle=line; ctx.lineWidth=1; ctx.strokeRect(x0,y0,w,h);
+  const COLS=6, ROWS=5, s0=36, s=s0*(1+6e-4*(c-20)), K=c+273;
+  const cx=x0+w/2, cy=y0+h/2;
+  if (layer('outline')) dashed(()=>ctx.strokeRect(cx-COLS*s0/2,cy-ROWS*s0/2,COLS*s0,ROWS*s0));
+  ctx.strokeStyle=fg; ctx.lineWidth=1.5; ctx.strokeRect(cx-COLS*s/2,cy-ROWS*s/2,COLS*s,ROWS*s); ctx.lineWidth=1;
+  const amp=0.6+6*K/673, f=6+16*Math.sqrt(K/673);
+  ctx.fillStyle=tcol(c);
+  for (let r=0;r<ROWS;r++) for (let q=0;q<COLS;q++){ const i=r*COLS+q, ph=i*2.3;
+    const x=cx+(q-(COLS-1)/2)*s+amp*Math.sin(t*f+ph), y=cy+(r-(ROWS-1)/2)*s+amp*Math.cos(t*f*1.13+ph*1.7);
+    ctx.beginPath(); ctx.arc(x,y,10,0,7); ctx.fill(); }
+  const d=cTarget-20;
+  const top = d>5 ? ['Hotter: the particles vibrate faster','and move slightly further apart.'] : d<-5 ? ['Colder: the particles vibrate less','and move slightly closer together.'] : ['At 20 °C: the particles vibrate','about fixed positions.'];
+  if (layer('text')) lines(top,x0,y0+h+24,18,{});
+  txt('The particles do NOT get bigger.',x0,y0+h+64,{w:600,c:css('--hot')});
+  if (layer('outline')) txt('dashed box: size at 20 °C',x0,y0+h+84,{c:muted});
+}
+
+// ================================================================ SOLIDS: bimetallic strip
+const SX=120, SY=250, SL=430, TH=12, GAP=30, CURV=6.2e-6; // CURV: bend per kelvin
+function stripPt(s,k){ if (Math.abs(k)<1e-8) return [SX+s,SY]; return [SX+Math.sin(k*s)/k, SY-(1-Math.cos(k*s))/k]; }
+function stripN(s,k){ return [-Math.sin(k*s),-Math.cos(k*s)]; }
+function tipTopY(k){ const p=stripPt(SL,k), n=stripN(SL,k); return p[1]+n[1]*TH; }
+function stripK(){ const raw=CURV*(shown.strip-20), cY=SY-TH-GAP; if (raw<=0 || tipTopY(raw)>cY) return {k:raw, touch:false};
+  let a=0,b=raw; for (let i=0;i<30;i++){ const m=(a+b)/2; if (tipTopY(m)>cY) a=m; else b=m; } return {k:a, touch:true}; }
+function layerPoly(k,u0,u1,col){ const N=40; ctx.fillStyle=col; ctx.beginPath();
+  for (let i=0;i<=N;i++){ const s=SL*i/N, p=stripPt(s,k), n=stripN(s,k); const x=p[0]+n[0]*u1, y=p[1]+n[1]*u1; i?ctx.lineTo(x,y):ctx.moveTo(x,y); }
+  for (let i=N;i>=0;i--){ const s=SL*i/N, p=stripPt(s,k), n=stripN(s,k); ctx.lineTo(p[0]+n[0]*u0, p[1]+n[1]*u0); }
+  ctx.closePath(); ctx.fill(); }
+function drawStrip(){
+  const fg=css('--fg'), muted=css('--muted'), ok=css('--ok'), hot=css('--hot');
+  header('Bimetallic strip', 'Bending is drawn bigger than real so you can see it.');
+  const {k,touch}=stripK(), c=vals.strip;
+  flames(250,450,SY+78,shown.strip,34);
+  // contact and circuit
+  const cX=SX+SL-15, cY=SY-TH-GAP;
+  if (layer('circuit')){
+    const wire=touch?ok:muted; ctx.strokeStyle=wire; ctx.lineWidth=touch?3:2;
+    ctx.beginPath(); ctx.moveTo(SX-20,SY-28); ctx.lineTo(SX-20,120); ctx.lineTo(222,120); ctx.moveTo(258,120); ctx.lineTo(398,120); ctx.moveTo(442,120); ctx.lineTo(cX,120); ctx.lineTo(cX,cY-10); ctx.stroke(); ctx.lineWidth=1;
+    // battery
+    ctx.strokeStyle=fg; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(228,104); ctx.lineTo(228,136); ctx.moveTo(250,112); ctx.lineTo(250,128); ctx.stroke(); ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(222,120); ctx.lineTo(228,120); ctx.moveTo(250,120); ctx.lineTo(258,120); ctx.stroke(); ctx.lineWidth=1;
+    // bell
+    const sh=touch?Math.sin(t*70)*2.5:0; ctx.fillStyle=css('--warn'); ctx.beginPath(); ctx.arc(420+sh,124,22,Math.PI,0); ctx.lineTo(442+sh,128); ctx.lineTo(398+sh,128); ctx.fill(); ctx.fillStyle=fg; ctx.beginPath(); ctx.arc(420+sh,134,5,0,7); ctx.fill();
+    if (layer('labels')){ txt('battery',239,158,{a:'center',c:muted}); txt('bell',420,158,{a:'center',c:muted}); txt('Fire alarm circuit',SX-12,104,{w:600}); }
+    if (touch){ ctx.strokeStyle=hot; ctx.lineWidth=2; for (const r of [30,38]){ ctx.beginPath(); ctx.arc(420,120,r,-2.6,-2.0); ctx.stroke(); ctx.beginPath(); ctx.arc(420,120,r,-1.1,-0.5); ctx.stroke(); } ctx.lineWidth=1; txt('RING!',466,96,{w:700,s:16,c:hot}); }
+  }
+  ctx.fillStyle=fg; ctx.fillRect(cX-22,cY-10,44,10); ctx.fillRect(cX-3,cY-22,6,12);
+  if (layer('labels')) txt('contact',cX+30,cY-1,{c:muted});
+  // strip: iron on top (expands less), brass underneath (expands more)
+  layerPoly(k,0,TH,'#7d8590'); layerPoly(k,-TH,0,'#c9a227');
+  ctx.fillStyle=fg; ctx.fillRect(SX-42,SY-28,42,56);
+  if (layer('labels')){ txt('fixed',SX-21,SY+46,{a:'center',c:muted});
+    const p=stripPt(SL*0.2,k), n=stripN(SL*0.2,k);
+    txt('iron (expands less)',p[0]+n[0]*(TH+16),p[1]+n[1]*(TH+16),{w:600,a:'center',c:'#6b7380'});
+    txt('brass (expands more)',p[0]-n[0]*(TH+14),p[1]-n[1]*(TH+14)+10,{w:600,a:'center',c:'#a8851c'}); }
+  frost(SX+SL/2-25,SY-62,200,shown.strip);
+  // two metals if they were not joined
+  if (layer('compare')){
+    const d=shown.strip-20, L0=300, Li=L0*(1+4e-4*d), Lb=L0*(1+6.4e-4*d), y=416;
+    txt('If the two metals were not joined:',SX,y-14,{w:600});
+    ctx.fillStyle='#7d8590'; ctx.fillRect(SX,y,Li,11); ctx.fillStyle='#c9a227'; ctx.fillRect(SX,y+22,Lb,11);
+    txt('iron',Math.max(SX+Li,SX+L0)+8,y+10,{c:muted}); txt('brass',Math.max(SX+Lb,SX+L0)+8,y+32,{c:muted});
+    if (layer('outline')) dashed(()=>{ ctx.beginPath(); ctx.moveTo(SX+L0,y-6); ctx.lineTo(SX+L0,y+40); ctx.stroke(); });
+  }
+  // the right-hand side explains the bend
+  const d=c-20;
+  const say = touch ? ['The strip touches the contact.','The circuit is complete,','so the bell rings.'] : d>5 ? ['Heated: brass expands more','than iron, so the strip bends','towards the iron.'] : d<-5 ? ['Cooled: brass contracts more','than iron, so the strip bends','the other way.'] : ['At 20 °C the strip is straight.'];
+  if (layer('text')) lines(say,600,250,20,{w:600,s:14,c:touch?ok:fg});
+  txt(touch?'Alarm ON: the strip has closed the circuit.':'Alarm off: the circuit is not complete.',30,508,{w:600,s:14,c:touch?ok:muted});
+}
+
+// ================================================================ LIQUIDS AND GASES
+const B_LIQ=1.1e-3, B_SOL=3.6e-5; // volume change per K: coloured alcohol, iron. Gas: V is proportional to the kelvin temperature.
+function fracs(c){ return {sol:B_SOL*(c-20), liq:B_LIQ*(c-20), gas:(c+273)/293-1}; }
+function drawLiquids(){
+  const fg=css('--fg'), muted=css('--muted'), hot=css('--hot'), cold=css('--cold'), line=css('--line');
+  const c=shown.liquids, f=fracs(c);
+  header('Liquids and gases', null);
+  if (layer('text')) txt('Same temperature rise for all three: the gas expands most, the solid least.',20,52,{w:600,s:14});
+  // water bath
+  const bx0=40,bx1=860,by0=335,by1=470,ws=352;
+  ctx.fillStyle=waterCol(c); ctx.globalAlpha=.45; ctx.fillRect(bx0,ws,bx1-bx0,by1-ws); ctx.globalAlpha=1;
+  ctx.strokeStyle=fg; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(bx0,by0); ctx.lineTo(bx0,by1); ctx.lineTo(bx1,by1); ctx.lineTo(bx1,by0); ctx.stroke(); ctx.lineWidth=1;
+  ctx.fillStyle=hot; ctx.globalAlpha=0.15+0.8*Math.max(0,(c-20)/80); ctx.fillRect(bx0+20,by1+3,bx1-bx0-40,7); ctx.globalAlpha=1;
+  if (c>65){ ctx.strokeStyle=muted; ctx.globalAlpha=.5; for (let i=0;i<6;i++){ const x=100+i*140; ctx.beginPath(); for (let k=0;k<=12;k++){ const y=ws-6-k*2.5; const xo=Math.sin(k*0.7+t*4+i)*4; k?ctx.lineTo(x+xo,y):ctx.moveTo(x+xo,y); } ctx.stroke(); } ctx.globalAlpha=1; }
+  if (c<6){ txt('ice-cold water',598,by1-12,{a:'center',c:cold}); }
+  // 1. solid block
+  const s0=80, s=s0*(1+f.sol/3);
+  ctx.fillStyle='#8a929c'; ctx.fillRect(160-s/2,460-s,s,s); ctx.strokeStyle=fg; ctx.strokeRect(160-s/2,460-s,s,s);
+  if (layer('outline')) dashed(()=>ctx.strokeRect(160-s0/2,460-s0,s0,s0));
+  if (layer('labels')) txt('metal block',160,372,{a:'center',c:fg,w:600});
+  // 2. liquid flask with a narrow tube
+  const lx=450, lcy=405, lr=55, tw=10, tubeTop=80, lvl=250-1700*f.liq;
+  const liqCol='#c0392b';
+  ctx.beginPath(); ctx.arc(lx,lcy,lr,0,7); ctx.fillStyle=liqCol; ctx.globalAlpha=.85; ctx.fill(); ctx.globalAlpha=1;
+  ctx.fillStyle=css('--panel'); ctx.fillRect(lx-tw/2,tubeTop,tw,lcy-lr-tubeTop+4);
+  ctx.fillStyle=liqCol; ctx.fillRect(lx-tw/2+2,lvl,tw-4,lcy-lr+6-lvl);
+  ctx.strokeStyle=fg; ctx.lineWidth=2; const nb=lcy-Math.sqrt(lr*lr-tw*tw/4);
+  ctx.beginPath(); ctx.arc(lx,lcy,lr,-Math.PI/2+0.092,-Math.PI/2-0.092+2*Math.PI); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(lx-tw/2,tubeTop); ctx.lineTo(lx-tw/2,nb); ctx.moveTo(lx+tw/2,tubeTop); ctx.lineTo(lx+tw/2,nb); ctx.stroke(); ctx.lineWidth=1;
+  if (layer('scale')){ ctx.strokeStyle=muted; for (let y=90;y<=330;y+=12){ const big=(y-90)%60===0; ctx.beginPath(); ctx.moveTo(lx-tw/2-(big?12:7),y); ctx.lineTo(lx-tw/2-2,y); ctx.stroke(); } }
+  if (layer('outline')){ dashed(()=>{ ctx.beginPath(); ctx.moveTo(lx-30,250); ctx.lineTo(lx+30,250); ctx.stroke(); }); txt('level at 20 °C',lx-34,254,{a:'right',c:muted}); }
+  if (layer('labels')){ lines(['A small expansion makes','a big rise in a narrow','tube. This is how a','liquid-in-glass','thermometer works.'],lx+20,110,18,{c:muted}); txt('coloured',lx,lcy,{a:'center',w:600,c:'#fff'}); txt('liquid',lx,lcy+17,{a:'center',w:600,c:'#fff'}); }
+  // 3. flask of air with a balloon
+  const gx=740, gcy=405, gr=55, nw=24, nTop=318;
+  ctx.beginPath(); ctx.arc(gx,gcy,gr,0,7); ctx.fillStyle=css('--panel'); ctx.globalAlpha=.85; ctx.fill(); ctx.globalAlpha=1;
+  ctx.fillRect(gx-nw/2,nTop,nw,gcy-gr-nTop+4);
+  ctx.strokeStyle=fg; ctx.lineWidth=2; const gb=gcy-Math.sqrt(gr*gr-nw*nw/4), ga=Math.asin(nw/2/gr);
+  ctx.beginPath(); ctx.arc(gx,gcy,gr,-Math.PI/2+ga,-Math.PI/2-ga+2*Math.PI); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(gx-nw/2,nTop); ctx.lineTo(gx-nw/2,gb); ctx.moveTo(gx+nw/2,nTop); ctx.lineTo(gx+nw/2,gb); ctx.stroke(); ctx.lineWidth=1;
+  ctx.fillStyle=muted; const gsp=Math.sqrt((c+273)/293);
+  for (const p of gasP){ ctx.beginPath(); ctx.arc(gx+p.x,gcy+p.y,3.5,0,7); ctx.fill(); }
+  const vb=0.04+f.gas; const bal='#2a9d8f';
+  ctx.fillStyle=bal; ctx.strokeStyle=fg;
+  if (vb>0.012){ const r=105*Math.cbrt(vb); ctx.beginPath(); ctx.ellipse(gx,nTop-r*1.05+2,r*0.92,r*1.05,0,0,7); ctx.fill(); ctx.fillRect(gx-nw/2-2,nTop-6,nw+4,10); }
+  else { ctx.beginPath(); ctx.ellipse(gx-18,nTop-4,17,8,-0.45,0,7); ctx.fill(); ctx.fillRect(gx-nw/2-2,nTop-4,nw+4,10); if (layer('labels')) txt('balloon goes limp',gx-40,nTop-18,{a:'right',c:muted}); }
+  if (layer('labels')) txt('air',gx,gcy+5,{a:'center',w:600,c:muted});
+  // bar chart
+  if (layer('bars')){
+    const base=235, k=5; txt('Volume increase from 20 °C',40,76,{w:600});
+    const items=[['solid',f.sol,'#8a929c',90],['liquid',f.liq,liqCol,180],['gas',f.gas,bal,270]];
+    ctx.strokeStyle=line; ctx.beginPath(); ctx.moveTo(50,base); ctx.lineTo(320,base); ctx.stroke();
+    for (const [nm,v,col,x] of items){ const p=v*100, hgt=p*k; ctx.fillStyle=col; ctx.fillRect(x-22,hgt>=0?base-hgt:base,44,Math.max(1,Math.abs(hgt)));
+      const lab=Math.abs(p)<0.05?'0 %':(p>=0?'+':'−')+Math.abs(p).toFixed(Math.abs(p)<1?1:0)+' %';
+      txt(lab,x,hgt>=0?base-hgt-8:base-hgt+16,{a:'center',mono:true,s:13});
+      txt(nm,x,310,{a:'center',w:600}); }
+  }
+  // captions
+  if (layer('labels')){
+    txt('Solid: expands least',160,494,{a:'center',w:600}); txt('particles held tightly',160,511,{a:'center',c:muted});
+    txt('Liquid: expands more',450,494,{a:'center',w:600}); txt('particles held less tightly',450,511,{a:'center',c:muted});
+    txt('Gas: expands most',740,494,{a:'center',w:600}); txt('particles far apart, free to move',740,511,{a:'center',c:muted});
+  }
+}
+
+// ================================================================ DENSITY
+const DATA={ block:{name:'aluminium block', m:270.0, v0:100, b:6.9e-5}, liquid:{name:'coloured liquid', m:79.0, v0:100, b:1.1e-3} };
+function drawDensity(){
+  const fg=css('--fg'), muted=css('--muted'), hot=css('--hot'), cold=css('--cold'), ok=css('--ok'), line=css('--line');
+  const c=shown.density, cT=vals.density, D=DATA[dSub];
+  header('Density', dSub==='block'?'The block is drawn growing more than real; the numbers are real values.':'The numbers are real values.');
+  if (layer('text')) txt('Heated: the mass stays the same, the volume increases, so the density decreases.',20,74,{w:600,s:14});
+  // balance
+  ctx.fillStyle=muted; ctx.fillRect(80,360,260,8); ctx.fillRect(200,368,20,14);
+  ctx.fillStyle=css('--bg'); ctx.strokeStyle=fg; ctx.lineWidth=2; ctx.beginPath(); ctx.roundRect(60,382,300,70,8); ctx.fill(); ctx.stroke(); ctx.lineWidth=1;
+  ctx.fillStyle='#14231a'; ctx.fillRect(150,396,120,36); txt(D.m.toFixed(1)+' g',260,422,{mono:true,s:20,a:'right',c:'#7dff9a'});
+  if (layer('labels')) txt('balance',300,422,{c:muted});
+  const K=c+273, amp=0.4+2.6*K/373, fq=8+10*Math.sqrt(K/373);
+  if (dSub==='block'){
+    const s0=140, s=s0*(1+8e-4*(c-20)), x0=210-s/2, y0=360-s;
+    ctx.fillStyle=tcol(c,-20,20,100); ctx.globalAlpha=.35; ctx.fillRect(x0,y0,s,s); ctx.globalAlpha=1; ctx.strokeStyle=fg; ctx.lineWidth=2; ctx.strokeRect(x0,y0,s,s); ctx.lineWidth=1;
+    if (layer('outline')) dashed(()=>ctx.strokeRect(210-s0/2,360-s0,s0,s0));
+    ctx.fillStyle=tcol(c,-20,20,100); const n=5, sp=s/n;
+    for (let r=0;r<n;r++) for (let q=0;q<n;q++){ const i=r*n+q, ph=i*2.1; ctx.beginPath(); ctx.arc(x0+(q+0.5)*sp+amp*Math.sin(t*fq+ph), y0+(r+0.5)*sp+amp*Math.cos(t*fq*1.1+ph), 8, 0, 7); ctx.fill(); }
+    if (layer('labels')) txt('aluminium block',210,y0-12,{a:'center',w:600});
+  } else {
+    const cx=210, w=70, bot=356, top=120, pxPerCm3=1.5, h=D.v0*(1+D.b*(c-20))*pxPerCm3;
+    ctx.fillStyle='#c0392b'; ctx.globalAlpha=.3; ctx.fillRect(cx-w/2,bot-h,w,h); ctx.globalAlpha=1;
+    ctx.fillStyle='#c0392b';
+    for (const p of liqP){ const x=cx-w/2+7+p.u*(w-14)+amp*Math.sin(t*fq+p.ph), y=bot-6-Math.min(1,p.v)*(h-12)+amp*Math.cos(t*fq+p.ph*1.3); ctx.beginPath(); ctx.arc(x,y,5,0,7); ctx.fill(); }
+    ctx.strokeStyle=fg; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(cx-w/2,top); ctx.lineTo(cx-w/2,bot); ctx.lineTo(cx+w/2,bot); ctx.lineTo(cx+w/2,top); ctx.stroke(); ctx.lineWidth=1;
+    ctx.fillRect(cx-w/2-10,bot,w+20,4);
+    ctx.strokeStyle=muted; for (let v=0;v<=150;v+=5){ const y=bot-v*pxPerCm3; if (y<top+4) break; const big=v%10===0; ctx.beginPath(); ctx.moveTo(cx+w/2,y); ctx.lineTo(cx+w/2-(big?14:7),y); ctx.stroke(); if (v%20===0 && v>0) txt(String(v),cx+w/2+6,y+4,{mono:true,c:muted}); }
+    txt('cm³',cx+w/2+6,top+10,{c:muted});
+    if (layer('outline')){ dashed(()=>{ ctx.beginPath(); ctx.moveTo(cx-w/2-16,bot-D.v0*pxPerCm3); ctx.lineTo(cx-w/2,bot-D.v0*pxPerCm3); ctx.stroke(); }); }
+    if (layer('labels')){ txt('coloured liquid',cx-w/2-14,bot-60,{a:'right',w:600}); txt('balance zeroed with',360,474,{a:'right',c:muted}); txt('the empty cylinder',360,491,{a:'right',c:muted}); }
+  }
+  // table
+  if (layer('table')){
+    const v=D.v0*(1+D.b*(c-20)), rho=D.m/v, rho0=D.m/D.v0, X0=420, C1=680, C2=815;
+    const row=(y)=>{ ctx.strokeStyle=line; ctx.beginPath(); ctx.moveTo(X0,y); ctx.lineTo(885,y); ctx.stroke(); };
+    txt('at 20 °C',C1,112,{a:'center',w:600}); txt('(293 K)',C1,129,{a:'center',c:muted,mono:true});
+    txt('now',C2,112,{a:'center',w:600}); txt(`(${Math.round(cT)} °C = ${Math.round(cT)+273} K)`,C2,129,{a:'center',c:muted,mono:true});
+    row(140);
+    const word=(a,b,big,small)=>Math.abs(a-b)<1e-9?['same',muted]:(b>a?[big,hot]:[small,cold]);
+    const rows=[['Mass',D.m.toFixed(1)+' g',D.m.toFixed(1)+' g',['same',muted]],
+                ['Volume',D.v0.toFixed(1)+' cm³',(dSub==='block'?v.toFixed(2):v.toFixed(1))+' cm³',word(D.v0,+v.toFixed(3),'bigger','smaller')],
+                ['Density',rho0.toFixed(3)+' g/cm³',rho.toFixed(3)+' g/cm³',word(rho0,+rho.toFixed(4),'bigger','smaller')]];
+    rows.forEach(([nm,a,b,[wd,col]],i)=>{ const y=168+i*44; txt(nm,X0,y,{w:600,s:14}); txt(a,C1,y,{a:'center',mono:true,s:14}); txt(b,C2,y,{a:'center',mono:true,s:14}); txt(wd,C2,y+17,{a:'center',c:col,w:600}); row(y+26); });
+    txt('density = mass ÷ volume',X0,300,{c:muted});
+  }
+  // inset: why warm fluid rises
+  if (layer('inset')){
+    const ix=420, iy=310, iw=465, ih=175;
+    ctx.strokeStyle=line; ctx.lineWidth=1; ctx.beginPath(); ctx.roundRect(ix,iy,iw,ih,10); ctx.stroke();
+    txt('Link: why warm fluid rises',ix+14,iy+24,{w:600,s:14});
+    const bx=ix+20, by=iy+40, bw=150, bh=115;
+    ctx.fillStyle=waterCol(30); ctx.globalAlpha=.35; ctx.fillRect(bx,by+10,bw,bh-10); ctx.globalAlpha=1;
+    ctx.strokeStyle=fg; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(bx,by); ctx.lineTo(bx,by+bh); ctx.lineTo(bx+bw,by+bh); ctx.lineTo(bx+bw,by); ctx.stroke(); ctx.lineWidth=1;
+    flames(bx+10,bx+60,by+bh+22,140,14);
+    const L=[bx+25,by+24,bx+bw-25,by+bh-12]; // loop box
+    for (const p0 of loopP){ const p=(p0+t*0.07)%1; let x,y,w;
+      const Wl=L[2]-L[0], Hl=L[3]-L[1], per=2*(Wl+Hl); let d=p*per;
+      if (d<Hl){ x=L[0]; y=L[3]-d; w=1; } else if ((d-=Hl)<Wl){ x=L[0]+d; y=L[1]; w=1-d/Wl; } else if ((d-=Wl)<Hl){ x=L[2]; y=L[1]+d; w=0; } else { d-=Hl; x=L[2]-d; y=L[3]; w=d/Wl; }
+      ctx.fillStyle=rgb(mix(C_COLD,C_HOT,w)); ctx.beginPath(); ctx.arc(x,y,5,0,7); ctx.fill(); }
+    lines(['Heated fluid expands, so it','becomes less dense and rises.','Cooler, denser fluid sinks','to take its place.','This is a convection current.'],bx+bw+22,by+12,20,{c:fg});
+  }
+}
+
+// ================================================================ DAILY LIFE
+function weather(x,y,c){
+  if (c>=28){ const r=16+Math.min(10,(c-28)/2); ctx.fillStyle='#f2b01e'; ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fill(); ctx.strokeStyle='#f2b01e'; ctx.lineWidth=3; for (let i=0;i<8;i++){ const a=i*Math.PI/4+t*0.3; ctx.beginPath(); ctx.moveTo(x+Math.cos(a)*(r+5),y+Math.sin(a)*(r+5)); ctx.lineTo(x+Math.cos(a)*(r+14),y+Math.sin(a)*(r+14)); ctx.stroke(); } ctx.lineWidth=1; }
+  else if (c<=15){ ctx.fillStyle='#c9d3e0'; ctx.beginPath(); ctx.arc(x,y,18,0,7); ctx.fill(); ctx.fillStyle=css('--panel'); ctx.beginPath(); ctx.arc(x+9,y-6,16,0,7); ctx.fill(); frost(x+50,y+4,40,-60); }
+  else { ctx.fillStyle='#f2b01e'; ctx.beginPath(); ctx.arc(x-8,y-6,14,0,7); ctx.fill(); ctx.fillStyle='#c9d3e0'; ctx.beginPath(); ctx.arc(x,y+4,14,0,7); ctx.arc(x+16,y+2,12,0,7); ctx.arc(x-14,y+8,10,0,7); ctx.fill(); }
+}
+function msgBox(text, kind){
+  if (!layer('warn')) return;
+  const col = kind==='bad'?css('--hot'):kind==='ok'?css('--ok'):css('--muted');
+  ctx.fillStyle=css('--bg'); ctx.strokeStyle=col; ctx.lineWidth=2; ctx.beginPath(); ctx.roundRect(20,452,860,56,8); ctx.fill(); ctx.stroke(); ctx.lineWidth=1;
+  ctx.fillStyle=col; ctx.fillRect(20,452,6,56);
+  const parts = Array.isArray(text)?text:[text];
+  parts.forEach((s,i)=>txt(s,40,parts.length>1?475+i*20:485,{w:600,s:15,c:i===0?col:css('--fg')}));
+}
+function rail(x0,x1,y){ ctx.fillStyle='#6f7782'; ctx.fillRect(x0,y,x1-x0,18); ctx.fillStyle='#a9b1bb'; ctx.fillRect(x0,y,x1-x0,5); }
+function drawRails(){
+  const c=shown.rails, cT=vals.rails, fg=css('--fg'), muted=css('--muted'), gapOn=gaps.rails;
+  weather(450,95,cT);
+  ctx.fillStyle='#8c7b68'; ctx.fillRect(20,330,860,40); ctx.fillStyle='#4a3b2c'; for (let x=34;x<880;x+=40) ctx.fillRect(x,314,18,16);
+  const a=1.69e-3, L0=260, g0=16, y=296;
+  if (gapOn){
+    const L=L0*(1+a*(c-25)); let gapPx=0;
+    for (let i=0;i<3;i++){ const cx=30+L0/2+i*(L0+g0); rail(cx-L/2,cx+L/2,y); }
+    gapPx=g0-(L-L0);
+    if (layer('labels')){ const gx=30+L0+g0/2; ctx.strokeStyle=fg; ctx.beginPath(); ctx.moveTo(gx,y-8); ctx.lineTo(gx,y-40); ctx.stroke(); txt(`gap: ${(gapPx*0.6).toFixed(1)} mm`,gx,y-48,{a:'center',w:600,mono:true}); txt('steel rail',160,y+50,{a:'center',c:'#fff',w:600}); }
+    msgBox(cT>=35?['Hot day: the rails expand and the gaps get smaller.','The gaps give the rails room to expand, so the track stays straight.']:cT<=15?['Cold day: the rails contract and the gaps get wider.','Nothing goes wrong; the train just goes clickety-clack over the gaps.']:['The rails are laid with small gaps between them.','Make it a hot day and watch the gaps.'],cT>=35||cT<=15?'ok':'neutral');
+  } else {
+    const Lt=3*L0+2*g0, extra=Lt*a*(c-25), x0=30, x1=x0+Lt;
+    if (extra>1){ const wB=220, h=Math.min(120,(2/Math.PI)*Math.sqrt(extra*wB)*1.6), mx=(x0+x1)/2;
+      rail(x0,mx-wB/2,y); rail(mx+wB/2,x1,y);
+      ctx.strokeStyle='#6f7782'; ctx.lineWidth=18; ctx.beginPath(); for (let i=0;i<=40;i++){ const u=i/40, xx=mx-wB/2+u*wB, yy=y+9-h*Math.sin(Math.PI*u)**2; i?ctx.lineTo(xx,yy):ctx.moveTo(xx,yy); } ctx.stroke(); ctx.lineWidth=1;
+    } else { rail(x0,x1,y); if (cT<15){ const mx=(x0+x1)/2; ctx.strokeStyle=css('--hot'); ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(mx-3,y); ctx.lineTo(mx+4,y+6); ctx.lineTo(mx-2,y+12); ctx.lineTo(mx+3,y+18); ctx.stroke(); ctx.lineWidth=1; } }
+    if (layer('labels')) txt('rails joined with no gaps',150,y+50,{a:'center',c:'#fff',w:600});
+    msgBox(cT>=30?['Without gaps the expanding rails push on each other and buckle!','A train could come off the track.']:cT<15?['Without gaps the cold rails contract and are pulled very tight.','They could crack.']:['Rails joined with no gaps. Make it a hot day and see what happens.'],cT>=30||cT<15?'bad':'neutral');
+  }
+}
+function drawBridge(){
+  const c=shown.bridge, cT=vals.bridge, fg=css('--fg'), muted=css('--muted'), on=gaps.bridge;
+  weather(450,95,cT);
+  ctx.fillStyle='#6fb1e3'; ctx.globalAlpha=.45; ctx.fillRect(110,395,650,40); ctx.globalAlpha=1;
+  ctx.fillStyle='#b7aa96'; ctx.fillRect(40,220,70,215); // left support
+  ctx.beginPath(); ctx.moveTo(760,262); ctx.lineTo(790,262); ctx.lineTo(790,220); ctx.lineTo(860,220); ctx.lineTo(860,435); ctx.lineTo(760,435); ctx.closePath(); ctx.fill();
+  ctx.fillRect(320,246,22,189); ctx.fillRect(540,246,22,189);
+  const a=8.8e-4, deckCol='#7c8590';
+  if (on){
+    const L0=660, L=L0*(1+a*(c-25)), x1=110+L, gap=790-x1;
+    ctx.fillStyle=deckCol; ctx.fillRect(110,216,L,30);
+    ctx.fillStyle='#fff'; for (let x=130;x<x1-20;x+=50) ctx.fillRect(x,214,24,3);
+    const shift=(L-L0)/2, rx=765+shift; ctx.strokeStyle=fg; ctx.fillStyle=css('--panel'); ctx.beginPath(); ctx.arc(rx,254,8,0,7); ctx.fill(); ctx.stroke();
+    const ang=shift/8; ctx.beginPath(); ctx.moveTo(rx,254); ctx.lineTo(rx+8*Math.cos(ang),254+8*Math.sin(ang)); ctx.stroke();
+    ctx.fillStyle=fg; ctx.beginPath(); ctx.arc(122,231,5,0,7); ctx.fill();
+    if (layer('labels')){ ctx.strokeStyle=fg; ctx.beginPath(); ctx.moveTo(x1+gap/2,212); ctx.lineTo(x1+gap/2,170); ctx.stroke(); txt(`expansion joint: ${(gap*2).toFixed(0)} mm`,x1+gap/2,160,{a:'right',w:600,mono:true}); txt('rollers',rx,290,{a:'center',c:muted}); txt('fixed end',75,205,{a:'center',c:muted}); txt('bridge deck (steel and concrete)',440,238,{a:'center',c:'#fff',w:600}); }
+    msgBox(cT>=35?['Hot afternoon: the deck expands and the joint gets narrower.','The rollers let the deck move, so nothing cracks.']:cT<=15?['Cold night: the deck contracts and the joint gets wider.','The rollers let the deck move back.']:['One end of the deck is fixed; the other rests on rollers next to an expansion joint.','Change the temperature and watch the joint.'],cT>=35||cT<=15?'ok':'neutral');
+  } else {
+    const L0=680, extra=L0*a*(c-25);
+    if (extra>0.5){ const h=Math.min(70,(2/Math.PI)*Math.sqrt(extra*L0)*0.9); ctx.fillStyle=deckCol; ctx.beginPath();
+      for (let i=0;i<=40;i++){ const u=i/40; ctx.lineTo(110+u*L0,216-h*Math.sin(Math.PI*u)); } for (let i=40;i>=0;i--){ const u=i/40; ctx.lineTo(110+u*L0,246-h*Math.sin(Math.PI*u)); } ctx.closePath(); ctx.fill();
+      ctx.strokeStyle=css('--hot'); ctx.lineWidth=2.5; for (const x of [112,786]){ ctx.beginPath(); ctx.moveTo(x,222); ctx.lineTo(x+(x<400?10:-10),240); ctx.lineTo(x+(x<400?2:-2),256); ctx.lineTo(x+(x<400?12:-12),276); ctx.stroke(); } ctx.lineWidth=1;
+    } else { ctx.fillStyle=deckCol; ctx.fillRect(110,216,L0,30); if (cT<15){ ctx.strokeStyle=css('--hot'); ctx.lineWidth=2.5; ctx.beginPath(); ctx.moveTo(450,216); ctx.lineTo(456,226); ctx.lineTo(447,236); ctx.lineTo(453,246); ctx.stroke(); ctx.lineWidth=1; } }
+    ctx.fillStyle=fg; ctx.beginPath(); ctx.arc(122,231,5,0,7); ctx.arc(778,231,5,0,7); ctx.fill();
+    if (layer('labels')){ txt('both ends fixed, no joint',450,300,{a:'center',c:muted,w:600}); }
+    msgBox(cT>=30?['With no joint the expanding deck pushes on the supports.','It bends upwards and cracks the supports.']:cT<15?['With no joint the cold deck contracts and is pulled tight.','It could crack.']:['Both ends fixed with no expansion joint. Make it a hot afternoon.'],cT>=30||cT<15?'bad':'neutral');
+  }
+}
+function pylon(x){ ctx.strokeStyle=css('--muted'); ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(x-30,430); ctx.lineTo(x-6,100); ctx.lineTo(x+6,100); ctx.lineTo(x+30,430);
+  for (let y=400;y>120;y-=40){ const w1=6+24*(y-100)/330, w2=6+24*(y-60-100)/330; ctx.moveTo(x-w1,y); ctx.lineTo(x+w2,y-40); ctx.moveTo(x+w1,y); ctx.lineTo(x-w2,y-40); }
+  ctx.moveTo(x-40,112); ctx.lineTo(x+40,112); ctx.stroke(); ctx.lineWidth=1; }
+function drawCables(){
+  const c=shown.cables, cT=vals.cables, fg=css('--fg'), muted=css('--muted'), slack=gaps.cables;
+  weather(450,72,cT);
+  ctx.fillStyle='#7fae6b'; ctx.globalAlpha=.5; ctx.fillRect(20,430,860,14); ctx.globalAlpha=1;
+  pylon(120); pylon(780);
+  const S=660, xA=120, xB=780, yA=112, a=1.51e-3;
+  const d0=slack?90:25, L0=S+8*d0*d0/(3*S), L=L0*(1+a*(c-25));
+  ctx.strokeStyle='#30363d'; ctx.lineWidth=3;
+  let snapped=false;
+  if (L<S-2){ snapped=true;
+    ctx.beginPath(); ctx.moveTo(xA,yA); ctx.quadraticCurveTo(xA+120,yA+60,xA+80,yA+270); ctx.moveTo(xB,yA); ctx.quadraticCurveTo(xB-120,yA+60,xB-80,yA+270); ctx.stroke();
+    ctx.fillStyle=css('--hot'); ctx.font='700 16px IBM Plex Sans, sans-serif'; ctx.textAlign='center'; ctx.fillText('SNAP!',450,200);
+  } else { const d=Math.sqrt(Math.max(0,(L-S))*3*S/8); ctx.beginPath(); ctx.moveTo(xA,yA); ctx.quadraticCurveTo((xA+xB)/2,yA+2*d,xB,yA); ctx.stroke();
+    if (layer('labels')){ ctx.strokeStyle=muted; ctx.lineWidth=1; ctx.setLineDash([4,4]); ctx.beginPath(); ctx.moveTo(xA,yA); ctx.lineTo(xB,yA); ctx.stroke(); ctx.setLineDash([]); ctx.beginPath(); ctx.moveTo(450,yA); ctx.lineTo(450,yA+d); ctx.stroke(); txt(`sag: ${(d*0.05).toFixed(1)} m`,450,yA+d+24,{a:'center',mono:true,w:600}); txt('power cable',260,yA+0.8*d+22,{a:'center',c:muted}); } }
+  ctx.lineWidth=1;
+  if (slack) msgBox(cT>=35?['Hot day: the cable expands and sags lower.','It was hung with slack, so it is still safe.']:cT<=15?['Cold night: the cable contracts and is pulled tighter.','The slack stops it from snapping.']:['The cables are hung with some slack (sagging).','Try a cold night and a hot day.'],cT>=35||cT<=15?'ok':'neutral');
+  else msgBox(snapped?['Hung tight, the cable contracts on a cold night,','is pulled too tight and snaps!']:cT>=30?['Hot day: the tight cable expands and sags a little.','Now try a cold night.']:['The cable is hung tight with almost no sag. Try a cold night.'],snapped?'bad':'neutral');
+}
+function kettle(x,y,c,pour){ const fg=css('--fg'); ctx.fillStyle='#9aa3ad'; ctx.beginPath(); ctx.roundRect(x-40,y-30,80,60,14); ctx.fill(); ctx.strokeStyle=fg; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x+38,y-4); ctx.lineTo(x+70,y+14); ctx.lineTo(x+64,y+20); ctx.lineTo(x+36,y+10); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle=fg; ctx.lineWidth=4; ctx.beginPath(); ctx.arc(x-40,y,20,Math.PI*0.5,Math.PI*1.5); ctx.stroke(); ctx.lineWidth=1;
+  if (c>45){ ctx.strokeStyle=css('--muted'); ctx.globalAlpha=.6; for (let i=0;i<3;i++){ const sx=x+60+i*8; ctx.beginPath(); for (let k=0;k<=10;k++){ const yy=y+8-k*3; const xo=Math.sin(k*0.8+t*5+i)*3; k?ctx.lineTo(sx+xo,yy):ctx.moveTo(sx+xo,yy);} ctx.stroke(); } ctx.globalAlpha=1; }
+  if (pour){ ctx.fillStyle=waterCol(c); ctx.globalAlpha=.8; ctx.beginPath(); ctx.moveTo(x+66,y+17); ctx.quadraticCurveTo(pour[0]-6,y+30,pour[0]-4,pour[1]); ctx.lineTo(pour[0]+4,pour[1]); ctx.quadraticCurveTo(pour[0]+4,y+30,x+70,y+14); ctx.fill(); ctx.globalAlpha=1; } }
+function drawLid(){
+  const c=shown.lid, cT=vals.lid, fg=css('--fg'), muted=css('--muted');
+  kettle(150,90,cT,[440,150]);
+  // jar
+  ctx.fillStyle='rgba(150,200,230,.25)'; ctx.strokeStyle=fg; ctx.lineWidth=2;
+  ctx.beginPath(); ctx.moveTo(366,200); ctx.lineTo(340,215); ctx.lineTo(340,420); ctx.quadraticCurveTo(340,440,360,440); ctx.lineTo(540,440); ctx.quadraticCurveTo(560,440,560,420); ctx.lineTo(560,215); ctx.lineTo(534,200); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillRect(366,172,168,30); ctx.strokeRect(366,172,168,30);
+  ctx.fillStyle='#e9b44c'; ctx.globalAlpha=.6; ctx.fillRect(344,250,212,186); ctx.globalAlpha=1; ctx.lineWidth=1;
+  const half=94+0.12*(c-25); ctx.fillStyle=tcol(c,-20,25,100); ctx.beginPath(); ctx.roundRect(450-half,150,2*half,38,6); ctx.fill(); ctx.strokeStyle=fg; ctx.stroke();
+  for (let i=0;i<9;i++){ ctx.strokeStyle='rgba(0,0,0,.25)'; ctx.beginPath(); ctx.moveTo(450-half+12+i*(2*half-24)/8,156); ctx.lineTo(450-half+12+i*(2*half-24)/8,182); ctx.stroke(); }
+  if (layer('labels')){ txt('metal lid',450,140,{a:'center',w:600}); txt('glass jar',450,300,{a:'center',w:600}); }
+  // close-up of the rim
+  const ix=740, iy=250, R=105; ctx.save(); ctx.beginPath(); ctx.arc(ix,iy,R,0,7); ctx.fillStyle=css('--bg'); ctx.fill(); ctx.clip();
+  const gap=Math.max(0,4+0.22*(c-25));
+  ctx.fillStyle='rgba(150,200,230,.6)'; ctx.fillRect(ix-30,iy-40,34,200); // glass neck wall
+  ctx.fillStyle='rgba(120,160,190,.9)'; for (let i=0;i<4;i++){ ctx.beginPath(); ctx.moveTo(ix+4,iy-20+i*30); ctx.lineTo(ix+16,iy-8+i*30); ctx.lineTo(ix+4,iy+4+i*30); ctx.fill(); } // glass thread
+  ctx.fillStyle=tcol(c,-20,25,100); ctx.fillRect(ix-60,iy-80,120+gap,24); ctx.fillRect(ix+20+gap,iy-80,18,180); // lid top and skirt
+  for (let i=0;i<4;i++){ ctx.beginPath(); ctx.moveTo(ix+20+gap,iy-6+i*30); ctx.lineTo(ix+20+gap-10,iy+6+i*30); ctx.lineTo(ix+20+gap,iy+18+i*30); ctx.fill(); } // lid thread
+  ctx.restore(); ctx.strokeStyle=fg; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(ix,iy,R,0,7); ctx.stroke(); ctx.lineWidth=1;
+  ctx.strokeStyle=muted; ctx.setLineDash([4,4]); ctx.beginPath(); ctx.moveTo(548,170); ctx.lineTo(ix-R*0.8,iy-R*0.6); ctx.stroke(); ctx.setLineDash([]);
+  if (layer('labels')){ txt('close-up of the rim',ix,iy+R+22,{a:'center',c:muted}); txt(gap<1?'no gap: very tight':`gap between threads: ${(gap*0.02).toFixed(2)} mm`,ix,iy+R+40,{a:'center',w:600,mono:true}); txt('glass',ix-13,iy-30,{a:'center',c:fg}); txt('lid',ix+46+gap,iy+20,{c:fg}); }
+  msgBox(cT>=60?['The metal lid expands more than the glass jar.','The lid becomes loose and is easy to twist open.']:cT<=15?['Cold water: the lid contracts more than the glass.','It grips the jar even more tightly!']:['The lid is screwed on tightly. Pour hot water over the lid.'],cT>=60?'ok':cT<=15?'bad':'neutral');
+}
+function drawGlass(){
+  const c=shown.glass, cT=vals.glass, fg=css('--fg'), muted=css('--muted'), thin=gaps.glass;
+  const wt=thin?8:26, x0=220, x1=440, top=140, bot=400, wl=180;
+  kettle(160,95,cT,[330,wl]);
+  const outerC = thin ? c : 25+(c-25)*0.12, innerC=c;
+  // water
+  ctx.fillStyle=waterCol(c); ctx.globalAlpha=.55; ctx.fillRect(x0+wt,wl,x1-x0-2*wt,bot-wt-wl); ctx.globalAlpha=1;
+  // walls with a gradient from inside to outside
+  const wall=(xa,xb,innerOnRight)=>{ const g=ctx.createLinearGradient(xa,0,xb,0); const ci=tcol(innerC,-20,25,100), co=tcol(outerC,-20,25,100); g.addColorStop(0,innerOnRight?co:ci); g.addColorStop(1,innerOnRight?ci:co); ctx.fillStyle=g; ctx.fillRect(xa,top,xb-xa,bot-top); };
+  wall(x0,x0+wt,true); wall(x1-wt,x1,false);
+  ctx.fillStyle=tcol((innerC+outerC)/2,-20,25,100); ctx.fillRect(x0,bot-wt,x1-x0,wt);
+  ctx.strokeStyle=fg; ctx.lineWidth=1.5; ctx.strokeRect(x0,top,x1-x0,bot-top); ctx.strokeRect(x0+wt,top,x1-x0-2*wt,bot-top-wt); ctx.lineWidth=1;
+  const crack = !thin && cT>=70;
+  if (crack){ ctx.strokeStyle=fg; ctx.lineWidth=2.5; ctx.beginPath(); ctx.moveTo(x0+wt/2,250); ctx.lineTo(x0+4,280); ctx.lineTo(x0+wt-3,310); ctx.lineTo(x0+5,345); ctx.lineTo(x0+wt-6,380); ctx.stroke(); ctx.lineWidth=1; txt('CRACK!',x0-12,300,{a:'right',w:700,s:16,c:css('--hot')}); }
+  if (layer('labels')){ txt(thin?'thin glass':'thick glass',(x0+x1)/2,bot+22,{a:'center',w:600}); txt(cT>=40?'hot water':'water',(x0+x1)/2,300,{a:'center',c:fg}); }
+  // close-up of the wall: inside and outside surfaces
+  const ix=520, iy=150, iw=360, ih=250; ctx.strokeStyle=css('--line'); ctx.beginPath(); ctx.roundRect(ix,iy,iw,ih,10); ctx.stroke();
+  txt('Close-up of the glass wall',ix+14,iy+24,{w:600,s:14});
+  const L0=220, eIn=L0*(1+1.0e-3*(innerC-25)), eOut=L0*(1+1.0e-3*(outerC-25)), lx=ix+20;
+  ctx.fillStyle=tcol(innerC,-20,25,100); ctx.fillRect(lx,iy+60,eIn,26); ctx.fillStyle=tcol(outerC,-20,25,100); ctx.fillRect(lx,iy+120,eOut,26);
+  dashed(()=>{ ctx.beginPath(); ctx.moveTo(lx+L0,iy+50); ctx.lineTo(lx+L0,iy+156); ctx.stroke(); });
+  txt(`inside surface: ${Math.round(cT)} °C`,lx,iy+105,{c:fg}); txt(`outside surface: ${Math.round(outerC+(cT-c)*(thin?1:0.12))} °C`,lx,iy+165,{c:fg});
+  const diff=eIn-eOut;
+  lines(thin?['Thin glass: heat passes through quickly,','so both surfaces expand together.']:diff>8?['The inside expands, but the outside','is still cool and does not.']:['Both surfaces are at about','the same temperature.'],lx,iy+198,18,{c:muted});
+  msgBox(crack?['Glass is a poor conductor. The inside heats and expands before the outside,','so the uneven expansion cracks the thick glass!']:thin&&cT>=70?['Thin glass: both surfaces warm up and expand together.','It does not crack.']:!thin&&cT>=45?['The inside surface expands more than the outside.','Even hotter water could crack this thick glass.']:['Pour water into the glass. Try very hot water.'],crack?'bad':thin&&cT>=70?'ok':'neutral');
+}
+function drawDaily(){
+  const titles={rails:'Railway track',bridge:'Bridge',cables:'Overhead power cables',lid:'Tight metal lid on a glass jar',glass:'Hot water poured into a glass'};
+  header(titles[scene], 'Changes in size are drawn bigger than real so you can see them.');
+  ({rails:drawRails,bridge:drawBridge,cables:drawCables,lid:drawLid,glass:drawGlass})[scene]();
+}
+
+// ================================================================ loop
+function step(dt){
+  for (const k in vals) shown[k] += (vals[k]-shown[k])*Math.min(1,dt*4);
+  if (mode==='solids' && solidSub==='ball') stepBall(dt);
+  if (running){
+    t += dt;
+    const sp=40*Math.sqrt((shown.liquids+273)/293);
+    for (const p of gasP){ p.a+=(Math.random()-.5)*0.6; p.x+=Math.cos(p.a)*sp*dt; p.y+=Math.sin(p.a)*sp*dt; const r=Math.hypot(p.x,p.y); if (r>47){ p.x*=47/r; p.y*=47/r; p.a+=Math.PI; } }
+  }
+}
+function draw(){
+  ctx.clearRect(0,0,W,H);
+  if (mode==='solids') (solidSub==='ball'?drawBall:drawStrip)();
+  else if (mode==='liquids') drawLiquids();
+  else if (mode==='density') drawDensity();
+  else drawDaily();
+}
+function frame(now){ const dt=Math.min(0.05,(now-last)/1000); last=now; step(dt); draw(); requestAnimationFrame(frame); }
+
+// ================================================================ panel
+const NOTICE={
+  ball:'At 20 °C the ball just passes through the ring. Heat the ball: it expands and gets stuck. Heat the ring instead: the whole ring expands, so the hole gets bigger and the ball passes easily. In the particle view the particles vibrate faster and move slightly further apart when heated, but each particle stays the same size.',
+  strip:'A bimetallic strip is two different metals joined together. Brass expands more than iron for the same temperature rise, so the strip must bend: when heated it bends towards the iron (the metal that expands less); when cooled it bends the other way. In a fire alarm the bent strip touches the contact and completes the circuit. A thermostat uses the same idea to switch a heater off when it gets too hot.',
+  liquids:'Solids, liquids and gases all expand when heated and contract when cooled. For the same temperature rise the gas expands most and the solid least. The coloured liquid rises up the narrow tube when heated and falls when cooled: this is how a liquid-in-glass thermometer works.',
+  density:'When the block or liquid is heated its mass stays the same but its volume increases, so its density (mass ÷ volume) decreases. When it is cooled the volume decreases and the density increases. Warm fluid is less dense than the cooler fluid around it, so it rises: this is why convection happens.',
+  rails:'Steel rails expand on a hot day. Small gaps between the rails give them room to expand. Untick the gaps and make it a hot day to see what would go wrong.',
+  bridge:'A long bridge deck expands on hot days and contracts at night. One end sits on rollers next to an expansion joint, so the deck can move freely. Untick the joint to see what would go wrong.',
+  cables:'Overhead power cables expand and sag more in hot weather, and contract and tighten in cold weather. They are hung with some slack so that they do not snap on a cold night.',
+  lid:'Metal expands more than glass for the same temperature rise. Hot water on a tight metal lid makes the lid expand more than the jar, so the lid loosens.',
+  glass:'Glass is a poor conductor of heat. When very hot water is poured into thick glass, the inside surface heats up and expands before the outside does. The uneven expansion can crack the glass.',
+};
+function notice(){ const k = mode==='solids' ? solidSub : mode==='daily' ? scene : mode; $('notice').innerHTML='<b>What to notice.</b> '+NOTICE[k]; }
+function syncPanel(){
+  const k=curKey(), cf=CFG[k], el=$('temp');
+  el.min=cf.min; el.max=cf.max; el.step=cf.step; el.value=vals[k];
+  $('tempLbl').textContent = (mode==='density' && dSub==='liquid') ? 'Temperature of the liquid' : cf.lbl;
+  [...$('quick').children].forEach((b,i)=>{ b.innerHTML=['Cold','Room','Hot'][i]+'<br><small>'+cf.pre[i]+' °C</small>'; b.setAttribute('aria-pressed', vals[k]===cf.pre[i]); });
+  $('rC').textContent=vals[k]+' °C'; $('rK').textContent=(vals[k]+273)+' K';
+  $('solidCtl').classList.toggle('hide',mode!=='solids'); $('ballCtl').classList.toggle('hide',!(mode==='solids'&&solidSub==='ball'));
+  $('densCtl').classList.toggle('hide',mode!=='density'); $('dailyCtl').classList.toggle('hide',mode!=='daily');
+  const hasGap = scene in GAPLBL; $('gapRow').classList.toggle('hide',!hasGap); if (hasGap){ $('gapLbl').textContent=GAPLBL[scene]; $('gap').checked=gaps[scene]; }
+  $('drop').textContent = lowered ? 'Lift the ball' : 'Lower the ball';
+  notice();
+}
+function setTemp(v){ const k=curKey(); vals[k]=+v; if (!running) shown[k]=vals[k]; syncPanel(); }
+const seg=(id,fn)=>$(id).addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; [...$(id).children].forEach(x=>x.setAttribute('aria-pressed',x===b)); fn(b.dataset.v); });
+seg('modeSeg',v=>{ mode=v; syncPanel(); });
+seg('solidSeg',v=>{ solidSub=v; syncPanel(); });
+seg('heatSeg',v=>{ heatWhat=v; syncPanel(); });
+$('quick').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; setTemp(CFG[curKey()].pre[+b.dataset.v]); });
+$('temp').addEventListener('input',()=>setTemp($('temp').value));
+$('drop').addEventListener('click',()=>{ lowered=!lowered; syncPanel(); });
+$('dSub').addEventListener('change',()=>{ dSub=$('dSub').value; syncPanel(); });
+$('scene').addEventListener('change',()=>{ scene=$('scene').value; syncPanel(); });
+$('gap').addEventListener('change',()=>{ gaps[scene]=$('gap').checked; syncPanel(); });
+$('play').addEventListener('click',()=>{ running=!running; $('play').textContent=running?'❚❚ Pause':'▶ Play'; });
+$('reset').addEventListener('click',()=>{ vals=Object.assign({},DEF); shown=Object.assign({},DEF); lowered=false; ballY=Y_TOP; ballState='top'; gaps={rails:true,bridge:true,cables:true,glass:false}; syncPanel(); });
+window.SIM_MODE=()=>mode;
+syncPanel(); requestAnimationFrame(frame);
+})();
+</script>

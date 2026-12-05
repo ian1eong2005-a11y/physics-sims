@@ -1,0 +1,472 @@
+<title>Circuit Builder</title>
+<meta charset="utf-8">
+
+<header>
+  <h1>Circuit Builder</h1>
+  <span class="lo">2021 LSS · Ch 13 · circuits, current, p.d. and resistance (* = G3)</span>
+</header>
+
+<div class="wrap">
+  <div class="stage">
+    <canvas id="c" width="900" height="540" aria-label="A circuit drawn as a picture and as a circuit diagram, with moving charges and meter readings"></canvas>
+    <p class="notice" id="notice"></p>
+  </div>
+  <div class="panel">
+    <div class="ctl">
+      <span class="lbl">Mode</span>
+      <div class="seg" id="modeSeg">
+        <button data-v="simple" aria-pressed="true">Simple circuit</button>
+        <button data-v="lamps" aria-pressed="false">Series and parallel lamps</button>
+        <button data-v="var" aria-pressed="false">(G3) Variable resistor</button>
+        <button data-v="res" aria-pressed="false">(G3) Resistors in series and parallel</button>
+        <button data-v="sym" aria-pressed="false" style="grid-column:span 2">Name the symbols</button>
+      </div>
+    </div>
+
+    <div id="circCtl" style="display:flex;flex-direction:column;gap:14px">
+      <div class="ctl">
+        <span class="lbl">View</span>
+        <div class="seg three" id="viewSeg">
+          <button data-v="pic" aria-pressed="false">Picture</button>
+          <button data-v="dia" aria-pressed="false">Circuit diagram</button>
+          <button data-v="both" aria-pressed="true">Both</button>
+        </div>
+      </div>
+
+      <div id="simpleCtl" class="ctl">
+        <span class="lbl">Number of cells (1.5 V each)</span>
+        <div class="seg three" id="cellSeg"><button data-v="1" aria-pressed="false">1</button><button data-v="2" aria-pressed="true">2</button><button data-v="3" aria-pressed="false">3</button></div>
+        <span class="lbl">Put the ammeter</span>
+        <div class="seg" id="ammSeg"><button data-v="R" aria-pressed="true">before the lamp</button><button data-v="L" aria-pressed="false">after the lamp</button></div>
+      </div>
+
+      <div id="lampsCtl" class="ctl hide">
+        <span class="lbl">Lamps joined in</span>
+        <div class="seg" id="arrSeg"><button data-v="series" aria-pressed="true">series</button><button data-v="parallel" aria-pressed="false">parallel</button></div>
+        <span class="lbl">Number of lamps</span>
+        <div class="seg three" id="nLampSeg"><button data-v="1" aria-pressed="false">1</button><button data-v="2" aria-pressed="true">2</button><button data-v="3" aria-pressed="false">3</button></div>
+        <label class="check" id="blownWrap"><input type="checkbox" id="blown"> <span id="blownLbl">Lamp 2 has blown (broken filament)</span></label>
+      </div>
+
+      <div id="varCtl" class="ctl hide">
+        <div class="row"><label for="vr">Variable resistor</label><span class="val" id="vrV">0 Ω</span></div>
+        <input type="range" id="vr" min="0" max="24" step="1" value="0">
+        <div class="fb">Used in: dimmer switches for lights, volume controls, speed controls for fans and toy cars.</div>
+      </div>
+
+      <div id="resCtl" class="ctl hide">
+        <span class="lbl">Resistors (3 Ω each) joined in</span>
+        <div class="seg" id="rArrSeg"><button data-v="series" aria-pressed="true">series</button><button data-v="parallel" aria-pressed="false">parallel</button></div>
+        <span class="lbl">Number of resistors</span>
+        <div class="seg three" id="nResSeg"><button data-v="1" aria-pressed="true">1</button><button data-v="2" aria-pressed="false">2</button><button data-v="3" aria-pressed="false">3</button></div>
+      </div>
+
+      <div class="ctl">
+        <label class="check"><input type="checkbox" id="sw" checked> Switch closed</label>
+        <label class="check"><input type="checkbox" id="hideRead"> Hide the meter readings (predict first)</label>
+      </div>
+      <div class="read" data-layer="readout">
+        <div><small id="l0">–</small><span id="v0">–</span></div>
+        <div><small id="l1">–</small><span id="v1">–</span></div>
+        <div><small id="l2">–</small><span id="v2">–</span></div>
+        <div><small id="l3">–</small><span id="v3">–</span></div>
+      </div>
+      <div class="fb" id="info" data-layer="info">Tap any part of the circuit to learn its name and what it does.</div>
+    </div>
+
+    <div id="symCtl" class="hide" style="flex-direction:column;gap:14px">
+      <div class="ctl">
+        <label class="check"><input type="checkbox" id="hideNames"> Hide the names (test yourself)</label>
+        <label class="check"><input type="checkbox" id="showPics" checked> Show a picture of each part</label>
+      </div>
+      <div class="buttons">
+        <button class="btn primary" id="quiz">Quiz me</button>
+        <button class="btn" id="symReset">Show all</button>
+      </div>
+      <div class="fb" id="symFb">Tap a card to see its name and what it does.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+// Show / hide layers (sims/_shared.js)
+window.SIM_LAYERS=[
+  {id:'charges',label:'Moving charges (yellow dots)',modes:['simple','lamps','var','res'],simple:true},
+  {id:'meters',label:'Meter readings',modes:['simple','lamps','var','res'],simple:true},
+  {id:'labels',label:'Names of the parts',modes:['simple','lamps','var','res']},
+  {id:'key',label:'Key under the circuit',modes:['simple','lamps','var','res']},
+  {id:'readout',label:'Readout boxes',modes:['simple','lamps','var','res']},
+  {id:'info',label:'Tap-to-learn box',modes:['simple','lamps','var','res']},
+  {id:'pics',label:'Pictures of the real parts',modes:['sym'],simple:true,input:'showPics'},
+];
+(() => {
+const cv=document.getElementById('c'), ctx=cv.getContext('2d');
+const $=id=>document.getElementById(id);
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const SANS='IBM Plex Sans, sans-serif', MONO='IBM Plex Mono, monospace';
+let BLANK=null, SC=1; // current drawing scale: fonts are divided by it so text stays the same size on screen
+const F=(px,w)=>{ ctx.font=(w||'600')+' '+(px/SC)+'px '+SANS; };
+const FM=(px,w)=>{ ctx.font=(w||'600')+' '+(px/SC)+'px '+MONO; };
+const LAMP_R=6, RES=3, SPEED=80; // lamp 6 Ω, resistors 3 Ω, dot speed 80 units/s per ampere
+const S={mode:'simple', view:'both', cells:2, amm:'R', arr:'series', nL:2, blown:false, vr:0, rArr:'series', nR:1, sw:true, hide:false, sel:null, t:0,
+  hideNames:false, revealed:new Set(), quiz:null, score:0, tries:0};
+const flow={}; let regions=[], lastC=null, last=performance.now(), symCards=[];
+const fmt=x=>String(+x.toFixed(2));
+const fA=I=>I.toFixed(2)+' A', fV=v=>v.toFixed(2)+' V';
+function bright(I){ const P=I*I*LAMP_R; return P<1e-6?0:Math.min(1.5,Math.sqrt(P/1.5)); } // 1 = one lamp on 3 V
+
+const INFO={
+  cell:['Cell','The source of electrical energy: it pushes charge round the circuit. One cell here gives 1.5 V.','Symbol: a long thin line (the + terminal) next to a short thick line (the − terminal).'],
+  bat:['Battery','Two or more cells joined end to end. Their voltages add up: 2 cells give 3.0 V, 3 cells give 4.5 V.','Symbol: two or more cell symbols joined together.'],
+  sw:['Switch','Opens or closes the circuit. When it is open there is a gap, so no current flows anywhere in the circuit.','Symbol: a line between two small circles, drawn lifted up when the switch is open.'],
+  lamp:['Lamp (bulb)','Changes electrical energy into light (and some heat). The bigger the current, the brighter the lamp.','Symbol: a circle with a cross inside.'],
+  R:['Fixed resistor','Opposes the current. Its resistance stays the same and is measured in ohms (Ω). It keeps the current at a safe level.','Symbol: a plain rectangle.'],
+  VR:['Variable resistor (rheostat)','Its resistance can be changed by moving the slider. More resistance, less current. Used in dimmer switches and volume controls.','Symbol: a rectangle with an arrow through it.'],
+  A:['Ammeter','Measures the current in amperes (A). It is connected in series, so the current flows through it.','Symbol: a circle with the letter A inside.'],
+  V:['Voltmeter','Measures the potential difference (voltage) across a component, in volts (V). It is connected in parallel, across the component.','Symbol: a circle with the letter V inside.'],
+  junc:['Junction','A point where wires are joined. In a parallel circuit the current splits here and joins up again.','Symbol: a dot where the lines meet.'],
+};
+const infoKey=c=>c.t==='bat'&&c.n===1?'cell':c.t;
+
+// ---------------------------------------------------------------- circuit: physics and layout together
+function circuit(){
+  const m=S.mode, sw=S.sw, segs=[], comps=[], junc=[], L=60, R=640, E=3;
+  let T=60, B=230, read=[], Imain=0;
+  const add=(a,b,I,k)=>segs.push({a,b,I,k:k||'w'});
+  const loop=I=>{ add([L,T],[R,T],I); add([R,T],[R,B],I); add([R,B],[L,B],I); add([L,B],[L,T],I); };
+  const vm=(x0,x1,y,h,V)=>{ add([x0,y],[x0,y-h],0,'vm'); add([x0,y-h],[x1,y-h],0,'vm'); add([x1,y-h],[x1,y],0,'vm'); junc.push([x0,y],[x1,y]); comps.push({t:'V',x:(x0+x1)/2,y:y-h,val:V,name:'V',side:'r'}); };
+  const bat=n=>comps.push({t:'bat',x:200,y:T,n,E:1.5*n});
+  const swc=()=>comps.push({t:'sw',x:470,y:T,closed:sw});
+  const xsFor=n=>n===1?[350]:n===2?[260,440]:[210,350,490];
+  const par=(ys,Ik,mk)=>{ const n=ys.length, tot=Ik.reduce((a,b)=>a+b,0), below=i=>Ik.slice(i).reduce((a,b)=>a+b,0);
+    add([L,T],[R,T],tot); add([R,T],[R,ys[0]],tot); add([L,ys[0]],[L,T],tot);
+    ys.forEach((y,i)=>{ add([R,y],[L,y],Ik[i]);
+      if (i<n-1){ add([R,y],[R,ys[i+1]],below(i+1)); add([L,ys[i+1]],[L,y],below(i+1)); junc.push([R,y],[L,y]); }
+      comps.push(mk(i,y)); if (n>1) comps.push({t:'A',x:540,y,val:Ik[i],name:'A'+(i+2),side:'t'}); });
+    comps.push({t:'A',x:R,y:(T+ys[0])/2,val:tot,name:'A1',side:'r'}); return tot; };
+  if (m==='simple'){
+    const e=1.5*S.cells, I=sw?e/LAMP_R:0; Imain=I; loop(I); bat(S.cells); swc();
+    comps.push({t:'lamp',x:350,y:B,I,name:'lamp'});
+    comps.push(S.amm==='R'?{t:'A',x:R,y:145,val:I,name:'A',side:'r'}:{t:'A',x:L,y:145,val:I,name:'A',side:'l'});
+    vm(300,400,B,62,I*LAMP_R);
+    read=[['Ammeter',fA(I),1],['Voltmeter (lamp)',fV(I*LAMP_R),1],['Battery',e.toFixed(1)+' V'],['Lamp resistance',LAMP_R+' Ω']];
+  } else if (m==='lamps'){
+    const n=S.nL, bl=S.blown&&n>=2;
+    if (S.arr==='series'){
+      const I=sw&&!bl?E/(LAMP_R*n):0; Imain=I; loop(I); bat(2); swc(); const xs=xsFor(n);
+      xs.forEach((x,i)=>comps.push({t:'lamp',x,y:B,I,blown:bl&&i===1,name:'lamp '+(i+1)}));
+      comps.push({t:'A',x:R,y:145,val:I,name:'A1',side:'r'},{t:'A',x:L,y:145,val:I,name:'A2',side:'l'});
+      vm(xs[0]-50,xs[0]+50,B,62,I*LAMP_R);
+      read=[['A1',fA(I),1],['A2',fA(I),1],['V (lamp 1)',fV(I*LAMP_R),1],['Lamps lit',(I>0?n:0)+' of '+n]];
+    } else {
+      T=50; const ys=[140,225,310].slice(0,n); B=ys[n-1]; bat(2); swc();
+      const Ik=ys.map((_,i)=>sw&&!(bl&&i===1)?E/LAMP_R:0);
+      const tot=par(ys,Ik,(i,y)=>({t:'lamp',x:330,y,I:Ik[i],blown:bl&&i===1,name:'lamp '+(i+1)})); Imain=tot;
+      vm(280,380,ys[0],58,sw?E:0);
+      read=[['A1 (main)',fA(tot),1],[n>1?'A2 (lamp 1)':'Lamp current',fA(Ik[0]),1],['V (lamp 1)',fV(sw?E:0),1],['Lamps lit',Ik.filter(i=>i>0).length+' of '+n]];
+    }
+  } else if (m==='var'){
+    const Rt=LAMP_R+S.vr, I=sw?E/Rt:0; Imain=I; loop(I); bat(2); swc();
+    comps.push({t:'lamp',x:220,y:B,I,name:'lamp'},{t:'VR',x:450,y:B,val:S.vr,name:'variable resistor'},{t:'A',x:R,y:145,val:I,name:'A',side:'r'});
+    vm(170,270,B,62,I*LAMP_R);
+    read=[['Ammeter',fA(I),1],['V (lamp)',fV(I*LAMP_R),1],['Variable resistor',S.vr+' Ω'],['Total resistance',Rt+' Ω']];
+  } else {
+    const n=S.nR;
+    if (S.rArr==='series'){
+      const Rt=RES*n, I=sw?E/Rt:0; Imain=I; loop(I); bat(2); swc();
+      xsFor(n).forEach((x,i)=>comps.push({t:'R',x,y:B,val:RES,name:'R'+(i+1)}));
+      comps.push({t:'A',x:R,y:145,val:I,name:'A1',side:'r'});
+      read=[['A1',fA(I),1],['Total resistance',Rt+' Ω'],['Each resistor',RES+' Ω'],['Battery','3.0 V']];
+    } else {
+      T=50; const ys=[140,225,310].slice(0,n); B=ys[n-1]; bat(2); swc();
+      const Ik=ys.map(()=>sw?E/RES:0);
+      const tot=par(ys,Ik,(i,y)=>({t:'R',x:330,y,val:RES,name:'R'+(i+1)})); Imain=tot;
+      read=[['A1 (main)',fA(tot),1],[n>1?'A2 (R1)':'Current in R1',fA(Ik[0]),1],['Total resistance',fmt(RES/n)+' Ω'],['Battery','3.0 V']];
+    }
+  }
+  return {segs,comps,junc,read,I:Imain,box:{x0:-95,x1:795,y0:T-62,y1:B+42}};
+}
+
+// ---------------------------------------------------------------- wires and charges
+const keyOf=g=>g.a.join(',')+'>'+g.b.join(',');
+function wire(g,pic){
+  ctx.lineCap='round'; ctx.lineJoin='round';
+  ctx.beginPath(); ctx.moveTo(...g.a); ctx.lineTo(...g.b);
+  if (pic){ if (g.k==='vm'){ ctx.strokeStyle='#2a5db0'; ctx.lineWidth=5; ctx.stroke(); }
+    else { ctx.strokeStyle='#7d1f1a'; ctx.lineWidth=9; ctx.stroke(); ctx.strokeStyle='#d9534f'; ctx.lineWidth=6; ctx.stroke(); } }
+  else { ctx.strokeStyle=css('--fg'); ctx.lineWidth=g.k==='vm'?2:2.5; ctx.stroke(); }
+}
+function dotsOn(g,pic){
+  const dx=g.b[0]-g.a[0], dy=g.b[1]-g.a[1], len=Math.hypot(dx,dy); if (len<1) return;
+  const n=Math.max(1,Math.round(len/24)), off=flow[keyOf(g)]||0;
+  ctx.fillStyle=pic?'#ffd23f':css('--warn'); ctx.strokeStyle='#5a4300'; ctx.lineWidth=1;
+  for (let k=0;k<n;k++){ const d=(((k*len/n+off)%len)+len)%len; const x=g.a[0]+dx*d/len, y=g.a[1]+dy*d/len;
+    ctx.beginPath(); ctx.arc(x,y,pic?3.2:4,0,7); ctx.fill(); if (pic) ctx.stroke(); }
+}
+function junction(p,pic){ ctx.fillStyle=pic?'#3a3f47':css('--fg'); ctx.beginPath(); ctx.arc(p[0],p[1],pic?6:5,0,7); ctx.fill(); }
+
+// ---------------------------------------------------------------- circuit symbols
+function arrowHead(x,y,ux,uy,sz){ ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x-ux*sz-uy*sz*0.6,y-uy*sz+ux*sz*0.6); ctx.lineTo(x-ux*sz+uy*sz*0.6,y-uy*sz-ux*sz*0.6); ctx.closePath(); ctx.fill(); }
+function glow(x,y,b,r0){ if (b<=0.02) return; const rad=r0+34*b, g=ctx.createRadialGradient(x,y,r0*0.4,x,y,rad); g.addColorStop(0,`rgba(255,214,90,${Math.min(0.95,0.25+0.55*b)})`); g.addColorStop(1,'rgba(255,190,40,0)'); ctx.fillStyle=g; ctx.beginPath(); ctx.arc(x,y,rad,0,7); ctx.fill(); }
+function sym(c){
+  const fg=css('--fg'), panel=BLANK||css('--panel'), x=c.x, y=c.y;
+  ctx.strokeStyle=fg; ctx.fillStyle=panel; ctx.lineWidth=2.5; ctx.lineCap='butt';
+  if (c.t==='bat'){ const n=c.n, pitch=26, w=(n-1)*pitch+12;
+    ctx.fillRect(x-w/2-10,y-22,w+20,44);
+    ctx.beginPath(); ctx.moveTo(x-w/2-10,y); ctx.lineTo(x-w/2,y); ctx.moveTo(x+w/2,y); ctx.lineTo(x+w/2+10,y); ctx.stroke();
+    for (let i=0;i<n;i++){ const cx=x-w/2+i*pitch;
+      ctx.lineWidth=5; ctx.beginPath(); ctx.moveTo(cx,y-9); ctx.lineTo(cx,y+9); ctx.stroke();
+      ctx.lineWidth=2.5; ctx.beginPath(); ctx.moveTo(cx+12,y-18); ctx.lineTo(cx+12,y+18); ctx.stroke();
+      if (i<n-1){ ctx.beginPath(); ctx.moveTo(cx+12,y); ctx.lineTo(cx+pitch,y); ctx.stroke(); } }
+    ctx.fillStyle=fg; F(14,'700'); ctx.textAlign='center'; ctx.fillText('+',x+w/2+12,y-20); ctx.fillText('−',x-w/2-10,y-20);
+  } else if (c.t==='sw'){ const closed=c.closed;
+    ctx.fillRect(x-17,y-4,34,8);
+    ctx.fillStyle=fg; ctx.beginPath(); ctx.arc(x-18,y,3.5,0,7); ctx.arc(x+18,y,3.5,0,7); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x-18,y); if (closed) ctx.lineTo(x+18,y); else ctx.lineTo(x+13,y-18); ctx.stroke();
+  } else if (c.t==='lamp'){ const b=c.blown?0:bright(c.I||0);
+    glow(x,y,b,15);
+    ctx.fillStyle=panel; ctx.beginPath(); ctx.arc(x,y,15,0,7); ctx.fill();
+    ctx.strokeStyle=c.blown?css('--muted'):fg; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x-10.6,y-10.6); ctx.lineTo(x+10.6,y+10.6); ctx.moveTo(x+10.6,y-10.6); ctx.lineTo(x-10.6,y+10.6); ctx.stroke();
+    if (c.blown){ ctx.fillStyle=css('--hot'); F(13,'700'); ctx.textAlign='center'; ctx.fillText('blown',x,y-15-U(5)); }
+  } else if (c.t==='R'||c.t==='VR'){
+    ctx.fillRect(x-24,y-9,48,18); ctx.strokeRect(x-24,y-9,48,18);
+    if (c.t==='VR'){ ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(x-26,y+17); ctx.lineTo(x+22,y-14); ctx.stroke(); ctx.fillStyle=fg; arrowHead(x+27,y-17,0.84,-0.54,10); }
+  } else if (c.t==='A'||c.t==='V'){
+    ctx.beginPath(); ctx.arc(x,y,15,0,7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle=fg; F(15,'700'); ctx.textAlign='center'; ctx.fillText(c.t,x,y+5.5);
+  }
+}
+
+// ---------------------------------------------------------------- pictures of the real parts
+function rr(x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+function picBattery(x,y,n){ const w=n*60;
+  ctx.fillStyle='#2d3138'; rr(x-w/2-9,y-17,w+18,34,6); ctx.fill();
+  ctx.fillStyle='#b9bec6'; ctx.fillRect(x-w/2-12,y-5,5,10); ctx.fillRect(x+w/2+7,y-5,5,10);
+  for (let i=0;i<n;i++){ const cx=x-w/2+i*60+3;
+    const g=ctx.createLinearGradient(0,y-12,0,y+12); g.addColorStop(0,'#5b6270'); g.addColorStop(0.45,'#22262c'); g.addColorStop(1,'#15181c');
+    ctx.fillStyle=g; rr(cx,y-12,48,24,4); ctx.fill();
+    const g2=ctx.createLinearGradient(0,y-12,0,y+12); g2.addColorStop(0,'#f0b27a'); g2.addColorStop(0.5,'#c87533'); g2.addColorStop(1,'#8a4b1c');
+    ctx.fillStyle=g2; ctx.fillRect(cx+34,y-12,14,24);
+    ctx.fillStyle='#cfd3d8'; ctx.fillRect(cx+48,y-5,5,10);
+    if (SC>=0.9){ ctx.fillStyle='#fff'; F(13,'700'); ctx.textAlign='center'; ctx.fillText('1.5 V',cx+17,y+4.5); } }
+}
+function picSwitch(x,y,closed){
+  ctx.fillStyle='#c69c6d'; rr(x-34,y-12,68,24,4); ctx.fill(); ctx.strokeStyle='#8a6438'; ctx.lineWidth=1.5; ctx.stroke();
+  ctx.fillStyle='#b8902f'; for (const dx of [-24,24]){ ctx.beginPath(); ctx.arc(x+dx,y,5,0,7); ctx.fill(); }
+  const a=closed?0:-0.62, ex=x-24+48*Math.cos(a), ey=y+48*Math.sin(a);
+  ctx.strokeStyle='#8f99a3'; ctx.lineWidth=6; ctx.lineCap='round'; ctx.beginPath(); ctx.moveTo(x-24,y); ctx.lineTo(ex,ey); ctx.stroke();
+  ctx.fillStyle='#c0392b'; ctx.beginPath(); ctx.arc(ex+(closed?0:3),ey-(closed?6:4),5,0,7); ctx.fill();
+}
+function picLamp(x,y,b,blown){
+  ctx.fillStyle='#474c55'; rr(x-22,y-6,44,14,3); ctx.fill();
+  ctx.fillStyle='#b8902f'; ctx.beginPath(); ctx.arc(x-15,y+1,3.5,0,7); ctx.arc(x+15,y+1,3.5,0,7); ctx.fill();
+  ctx.fillStyle='#c9ced4'; ctx.fillRect(x-7,y-10,14,6);
+  const cy=y-23; glow(x,cy,blown?0:b,15);
+  ctx.fillStyle=blown?'rgba(170,175,180,.75)':b>0.02?`rgba(255,246,200,${0.7+0.3*Math.min(1,b)})`:'rgba(225,232,238,.8)';
+  ctx.strokeStyle='#8a929c'; ctx.lineWidth=1.5; ctx.beginPath(); ctx.arc(x,cy,15,0,7); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle=blown?'#555':b>0.02?(b>0.4?'#ff9d00':'#e07a10'):'#777'; ctx.lineWidth=1.6; ctx.beginPath();
+  ctx.moveTo(x-5,y-10); ctx.lineTo(x-5,cy+2); ctx.moveTo(x+5,y-10); ctx.lineTo(x+5,cy+2);
+  if (blown){ ctx.moveTo(x-5,cy+2); ctx.lineTo(x-2,cy-3); ctx.moveTo(x+5,cy+2); ctx.lineTo(x+3,cy-1); }
+  else { ctx.moveTo(x-5,cy+2); for (let i=1;i<=5;i++) ctx.lineTo(x-5+i*2,cy+(i%2?-3:2)); }
+  ctx.stroke();
+}
+function picRes(x,y){
+  ctx.strokeStyle='#9aa1a8'; ctx.lineWidth=2.5; ctx.beginPath(); ctx.moveTo(x-34,y); ctx.lineTo(x+34,y); ctx.stroke();
+  ctx.fillStyle='#d9c19a'; rr(x-22,y-8,44,16,7); ctx.fill(); ctx.strokeStyle='#a88d63'; ctx.lineWidth=1; ctx.stroke();
+  [['#e67e22',-13],['#111',-5],['#d4a017',3],['#c9a227',13]].forEach(([c,dx])=>{ ctx.fillStyle=c; ctx.fillRect(x+dx,y-8,4,16); });
+}
+function picRheo(x,y,val){
+  const x0=x-62, x1=x+62, frac=val/24;
+  ctx.fillStyle='#4a4f57'; ctx.fillRect(x0-8,y-38,6,46); ctx.fillRect(x1+2,y-38,6,46);
+  ctx.fillStyle='#e8dcc0'; rr(x0,y-12,x1-x0,24,6); ctx.fill();
+  const xs=x0+4+(x1-x0-8)*frac;
+  ctx.lineWidth=1.6; for (let xx=x0+5; xx<x1-3; xx+=4){ ctx.strokeStyle=xx<=xs?'#e4572e':'#9a7b4f'; ctx.beginPath(); ctx.moveTo(xx,y-11); ctx.lineTo(xx+2,y+11); ctx.stroke(); }
+  ctx.strokeStyle='#8a929c'; ctx.lineWidth=5; ctx.beginPath(); ctx.moveTo(x0-5,y-30); ctx.lineTo(x1+5,y-30); ctx.stroke();
+  ctx.fillStyle='#30343a'; rr(xs-8,y-38,16,22,3); ctx.fill(); ctx.fillStyle='#b8902f'; ctx.fillRect(xs-2,y-16,4,5);
+  ctx.strokeStyle='#7d1f1a'; ctx.lineWidth=9; ctx.lineCap='round'; ctx.beginPath(); ctx.moveTo(x1+5,y-30); ctx.lineTo(x1+18,y-30); ctx.lineTo(x1+18,y); ctx.stroke();
+  ctx.strokeStyle='#d9534f'; ctx.lineWidth=6; ctx.stroke();
+}
+function picMeter(c){ const x=c.x, y=c.y, col=c.t==='A'?'#d0402a':'#2a6fd6';
+  ctx.fillStyle='#f6f6f1'; rr(x-32,y-20,64,40,6); ctx.fill(); ctx.strokeStyle=col; ctx.lineWidth=2.5; ctx.stroke();
+  ctx.fillStyle='#c4d4a8'; rr(x-26,y-16,52,19,3); ctx.fill();
+  ctx.fillStyle='#1d2a12'; FM(13,'600'); ctx.textAlign='center';
+  if (layer('meters')) ctx.fillText(S.hide?'?':c.val.toFixed(2),x,y-1.5);
+  ctx.fillStyle=col; F(13,'700'); ctx.fillText(c.name,x,y+16);
+}
+
+// ---------------------------------------------------------------- labels, values and meter readings
+const NAMES={bat:c=>c.n===1?'cell':'battery ('+c.n+' cells)', sw:c=>'switch ('+(c.closed?'closed':'open')+')', lamp:c=>c.name, R:c=>c.name, VR:()=>'variable resistor', A:()=>'ammeter', V:()=>'voltmeter'};
+const U=px=>px/SC; // a distance in screen pixels, in drawing units
+function labels(c,pic){
+  const muted=css('--muted'), fg=css('--fg'), x=c.x, y=c.y, lab=layer('labels');
+  ctx.textAlign='center';
+  if (c.t==='bat'){ ctx.fillStyle=fg; F(13,'600'); ctx.fillText(c.E.toFixed(1)+' V',x,y+(pic?17:18)+U(15)); if (lab){ ctx.fillStyle=muted; ctx.fillText(NAMES.bat(c),x,pic?y-17-U(6):y-19-U(17)); } }
+  else if (c.t==='sw'){ if (lab){ ctx.fillStyle=muted; F(13,'600'); ctx.fillText(NAMES.sw(c),x,y-(pic?30:20)-U(5)); } }
+  else if (c.t==='lamp'){ if (lab){ ctx.fillStyle=muted; F(13,'600'); ctx.fillText(c.name,x,y+(pic?8:15)+U(15)); } }
+  else if (c.t==='R'){ ctx.fillStyle=fg; F(13,'600'); ctx.fillText((lab?c.name+': ':'')+c.val+' Ω',x,y+9+U(15)); }
+  else if (c.t==='VR'){ ctx.fillStyle=fg; F(13,'600'); ctx.fillText((lab?'variable resistor: ':'')+c.val+' Ω',x,y+(pic?12:17)+U(15)); }
+  else if (c.t==='A'||c.t==='V'){
+    const col=c.t==='A'?css('--hot'):css('--cold'), rd=S.hide?'?':(c.t==='A'?fA(c.val):fV(c.val)), named=c.name.length>1;
+    const txt=named?c.name+' = '+rd:rd, dx=c.t==='V'?50+U(8):(pic?32:15)+U(8);
+    let tx=x, al='center';
+    if (c.side==='r'){ tx=x+dx; al='left'; } else if (c.side==='l'){ tx=x-dx; al='right'; }
+    ctx.textAlign=al;
+    if (!pic && layer('meters')){ ctx.fillStyle=col; FM(14,'600'); ctx.fillText(txt,tx,c.side==='t'?y-15-U(5):y-U(3)); }
+    if (lab && c.side!=='t'){ ctx.fillStyle=muted; F(13,'600'); ctx.fillText(NAMES[c.t](c),tx,pic?y+U(5):y+U(13)); }
+  }
+}
+
+// ---------------------------------------------------------------- draw one view of the circuit into a region of the canvas
+const compKey=c=>c.t+':'+(c.name||'');
+function drawView(C,view,rx,ry,rw,rh){
+  const b=C.box, bw=b.x1-b.x0, bh=b.y1-b.y0, s=Math.min(rw/bw,rh/bh,1.1);
+  const ox=rx+(rw-bw*s)/2-b.x0*s, oy=ry+(rh-bh*s)/2-b.y0*s, pic=view==='pic';
+  regions.push({view,ox,oy,s});
+  ctx.save(); ctx.translate(ox,oy); ctx.scale(s,s); SC=s;
+  for (const g of C.segs) wire(g,pic);
+  if (layer('charges')) for (const g of C.segs) if (g.k==='w') dotsOn(g,pic);
+  for (const j of C.junc) junction(j,pic);
+  if (S.sel){ const c=C.comps.find(k=>compKey(k)===S.sel) || (S.sel==='junc'&&C.junc.length?{x:C.junc[0][0],y:C.junc[0][1],t:'junc'}:null);
+    if (c){ const wide=c.t==='bat'?c.n*32+20:c.t==='VR'?82:30; ctx.strokeStyle=css('--accent'); ctx.lineWidth=2.5; ctx.setLineDash([6,5]);
+      ctx.beginPath(); ctx.ellipse(c.x,c.y-(pic&&c.t==='lamp'?10:c.t==='VR'&&pic?12:0),wide,c.t==='lamp'&&pic?38:32,0,0,7); ctx.stroke(); ctx.setLineDash([]); } }
+  for (const c of C.comps){ ctx.save();
+    if (pic){ ({bat:()=>picBattery(c.x,c.y,c.n), sw:()=>picSwitch(c.x,c.y,c.closed), lamp:()=>picLamp(c.x,c.y,bright(c.I||0),c.blown), R:()=>picRes(c.x,c.y), VR:()=>picRheo(c.x,c.y,c.val), A:()=>picMeter(c), V:()=>picMeter(c)})[c.t](); }
+    else sym(c);
+    ctx.restore(); labels(c,pic); }
+  ctx.restore(); SC=1;
+}
+
+// ---------------------------------------------------------------- name-the-symbol cards
+const SYMS=[{k:'cell',name:'cell'},{k:'bat',name:'battery'},{k:'swO',name:'switch (open)'},{k:'swC',name:'switch (closed)'},{k:'lamp',name:'lamp'},
+  {k:'R',name:'fixed resistor'},{k:'VR',name:'variable resistor'},{k:'A',name:'ammeter'},{k:'V',name:'voltmeter'},{k:'junc',name:'junction (wires joined)'}];
+const symInfo=k=>INFO[{cell:'cell',bat:'bat',swO:'sw',swC:'sw',lamp:'lamp',R:'R',VR:'VR',A:'A',V:'V',junc:'junc'}[k]];
+function drawSyms(){
+  const W=cv.width, fg=css('--fg'), muted=css('--muted'), line=css('--line'), acc=css('--accent'), bg=css('--bg');
+  symCards=[]; SC=1; BLANK=bg;
+  ctx.textAlign='left'; ctx.fillStyle=fg; F(15,'700');
+  if (S.quiz){ ctx.fillText('Quiz: tap the symbol for a '+S.quiz.toUpperCase(),16,30); ctx.textAlign='right'; ctx.fillStyle=muted; F(14,'600'); ctx.fillText('Score: '+S.score+' / '+S.tries,W-16,30); }
+  else ctx.fillText('Tap a card to see its name and what it does.',16,30);
+  SYMS.forEach((sy,i)=>{ const col=i%5, row=Math.floor(i/5), x=12+col*176, y=46+row*244, w=166, h=232, cx=x+w/2, sy0=y+52, py=y+138;
+    symCards.push({x,y,w,h,k:sy.k,name:sy.name});
+    ctx.fillStyle=bg; ctx.strokeStyle=S.selSym===sy.k?acc:line; ctx.lineWidth=S.selSym===sy.k?3:1.5; rr(x,y,w,h,10); ctx.fill(); ctx.stroke();
+    // symbol with short wires
+    ctx.strokeStyle=fg; ctx.lineWidth=2.5; ctx.beginPath(); ctx.moveTo(cx-62,sy0); ctx.lineTo(cx+62,sy0);
+    if (sy.k==='junc'){ ctx.moveTo(cx,sy0); ctx.lineTo(cx,sy0+34); } ctx.stroke();
+    const c={x:cx,y:sy0,val:0.5,name:sy.k,I:0,closed:sy.k==='swC',n:sy.k==='bat'?2:1};
+    ctx.save(); if (sy.k!=='junc'){ const t={cell:'bat',bat:'bat',swO:'sw',swC:'sw'}[sy.k]||sy.k; sym(Object.assign({},c,{t})); } else junction([cx,sy0],false); ctx.restore();
+    // picture of the real part
+    if (layer('pics')){ ctx.save();
+      if (sy.k!=='VR'){ ctx.strokeStyle='#7d1f1a'; ctx.lineWidth=9; ctx.lineCap='round'; ctx.beginPath(); ctx.moveTo(cx-70,py); ctx.lineTo(cx+70,py); if (sy.k==='junc'){ ctx.moveTo(cx,py); ctx.lineTo(cx,py+36); } ctx.stroke(); ctx.strokeStyle='#d9534f'; ctx.lineWidth=6; ctx.stroke(); }
+      if (sy.k==='cell') picBattery(cx,py,1); else if (sy.k==='bat') picBattery(cx,py,2);
+      else if (sy.k==='swO'||sy.k==='swC') picSwitch(cx,py,sy.k==='swC');
+      else if (sy.k==='lamp') picLamp(cx,py+10,0.8,false);
+      else if (sy.k==='R') picRes(cx,py);
+      else if (sy.k==='VR'){ ctx.translate(cx-6,py+8); ctx.scale(0.85,0.85); picRheo(0,0,12); }
+      else if (sy.k==='A'||sy.k==='V') picMeter({x:cx,y:py,t:sy.k,val:sy.k==='A'?0.5:1.5,name:sy.k});
+      else if (sy.k==='junc'){ ctx.fillStyle='#e9e4d8'; rr(cx-14,py-12,28,24,4); ctx.fill(); ctx.strokeStyle='#9a9384'; ctx.lineWidth=1.5; ctx.stroke(); ctx.fillStyle='#b8902f'; ctx.beginPath(); ctx.arc(cx,py,4,0,7); ctx.fill(); }
+      ctx.restore(); }
+    // name
+    const show=!S.hideNames || S.revealed.has(sy.k);
+    ctx.textAlign='center';
+    if (show){ ctx.fillStyle=fg; F(14,'700'); const parts=sy.name.length>18?[sy.name.slice(0,sy.name.indexOf(' (')),sy.name.slice(sy.name.indexOf(' (')+1)]:[sy.name]; parts.forEach((p,j)=>ctx.fillText(p,cx,y+h-(parts.length-j)*18+4)); }
+    else { ctx.fillStyle=muted; F(13,'600'); ctx.fillText('tap to see the name',cx,y+h-14); }
+  });
+  BLANK=null;
+}
+function symTap(px,py){
+  const card=symCards.find(c=>px>=c.x&&px<=c.x+c.w&&py>=c.y&&py<=c.y+c.h); if (!card) return;
+  const inf=symInfo(card.k); S.selSym=card.k;
+  if (S.quiz){ S.tries++;
+    if (card.name===S.quiz){ S.score++; S.revealed.add(card.k); const prev=S.quiz; newTarget(); $('symFb').className='fb ok'; $('symFb').innerHTML=`<b>Yes!</b> That is the ${prev}. ${inf[2]}<br>Next: find the <b>${S.quiz}</b>.`; }
+    else { $('symFb').className='fb bad'; $('symFb').innerHTML=`<b>Not that one.</b> That is the <b>${card.name}</b>. Try again: find the <b>${S.quiz}</b>.`; }
+  } else { S.revealed.add(card.k); $('symFb').className='fb'; $('symFb').innerHTML=`<b>${card.name[0].toUpperCase()+card.name.slice(1)}.</b> ${inf[1]} ${inf[2]}`; }
+}
+function newTarget(){ const left=SYMS.filter(s=>s.name!==S.quiz); S.quiz=left[Math.floor(Math.random()*left.length)].name; }
+
+// ---------------------------------------------------------------- frame
+function frame(now){
+  const dt=Math.min(0.05,(now-last)/1000); last=now; S.t+=dt;
+  const C=S.mode==='sym'?null:circuit(); lastC=C;
+  // the Both view grows taller for three parallel branches so nothing has to shrink too far
+  const rh=C?Math.max(216,Math.min(300,(C.box.y1-C.box.y0)*0.8)):216, wantH=C&&S.view==='both'?Math.max(540,Math.round(2*rh+102)):540;
+  if (cv.height!==wantH) cv.height=wantH;
+  const W=cv.width, H=cv.height, fg=css('--fg'), muted=css('--muted');
+  ctx.clearRect(0,0,W,H); regions=[];
+  if (S.mode==='sym'){ drawSyms(); requestAnimationFrame(frame); return; }
+  for (const g of C.segs) if (g.k==='w' && g.I>0){ const k=keyOf(g); flow[k]=(flow[k]||0)+dt*SPEED*g.I; }
+  if (S.view==='both'){
+    ctx.fillStyle=muted; F(14,'700'); ctx.textAlign='left'; ctx.fillText('PICTURE',14,20); ctx.fillText('CIRCUIT DIAGRAM',14,rh+44);
+    ctx.strokeStyle=css('--line'); ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(10,rh+28); ctx.lineTo(W-10,rh+28); ctx.stroke();
+    drawView(C,'pic',10,24,880,rh); drawView(C,'dia',10,rh+50,880,rh);
+  } else drawView(C,S.view,10,12,880,476);
+  if (layer('key')){ ctx.fillStyle=muted; F(13,'400'); ctx.textAlign='left';
+    ctx.fillText('Yellow dots: moving charges. They flow from the + terminal of the battery, round the circuit, to the − terminal.',14,H-26);
+    ctx.fillText(C.I>0?'Faster dots = bigger current. Tap any part of the circuit to learn its name.':'No current: the charges are still there, but they do not move. Tap any part to learn its name.',14,H-8); }
+  C.read.forEach((r,i)=>{ $('l'+i).textContent=r[0]; $('v'+i).textContent=r[2]&&S.hide?'?':r[1]; });
+  notice(C);
+  requestAnimationFrame(frame);
+}
+
+function notice(C){
+  let h='';
+  if (S.mode==='simple') h=S.sw?'<b>What to notice.</b> The cells push charges round the circuit. Add a cell: the current is bigger, the dots move faster and the lamp is brighter. Move the ammeter: it reads the same before and after the lamp, because the current is not used up.'
+    :'<b>Switch open.</b> There is a gap in the circuit, so no current flows anywhere. The charges stop, the lamp goes out and both meters read 0.';
+  else if (S.mode==='lamps'){ const bl=S.blown&&S.nL>=2;
+    if (S.arr==='series') h=bl?'<b>Series, lamp 2 blown.</b> There is only one path, and the broken filament makes a gap in it. No current flows, so ALL the lamps go out.'
+      :'<b>Series.</b> One path only. A1 and A2 read the same: the current is the same everywhere. The 3.0 V is shared between the lamps, so more lamps means a smaller current and dimmer lamps.';
+    else h=bl?'<b>Parallel, lamp 2 blown.</b> Lamp 2\'s branch is broken, but the other lamps still have their own complete path, so they stay on at full brightness.'
+      :'<b>Parallel.</b> Each lamp has its own path and gets the full 3.0 V, so each is as bright as one lamp alone. The current splits at the junction: A1 (main) = the branch currents added up.'; }
+  else if (S.mode==='var') h='<b>(G3) Variable resistor.</b> Slide it to more resistance: the current gets smaller, the dots slow down and the lamp gets dimmer. The orange part of the coil is the length of wire in use: a longer wire has more resistance.';
+  else if (S.mode==='res') h=S.rArr==='series'?'<b>(G3) Resistors in series.</b> Each resistor you add makes the total resistance bigger, so the current gets smaller.'
+    :'<b>(G3) Resistors in parallel.</b> Each resistor you add gives the charges another path. The total resistance gets smaller, so the total current from the battery (A1) gets bigger. The current in each branch stays the same.';
+  else h='<b>Name the symbols.</b> Each card shows a circuit symbol with a picture of the real part. Tick “Hide the names” to test yourself, or press “Quiz me”.';
+  if (!S.sw && S.mode!=='simple' && S.mode!=='sym') h='<b>Switch open.</b> The gap stops the current everywhere: every ammeter reads 0 and no charges move.';
+  if ($('notice').innerHTML!==h) $('notice').innerHTML=h;
+}
+
+// ---------------------------------------------------------------- tap to learn
+function canvasPt(e){ const r=cv.getBoundingClientRect(), k=cv.width/r.width; return [(e.clientX-r.left)*k,(e.clientY-r.top)*k]; }
+cv.addEventListener('click',e=>{
+  const [px,py]=canvasPt(e);
+  if (S.mode==='sym'){ symTap(px,py); return; }
+  if (!lastC) return;
+  for (const rg of regions){ const ux=(px-rg.ox)/rg.s, uy=(py-rg.oy)/rg.s;
+    let hit=null;
+    for (const c of lastC.comps){ const hw=c.t==='bat'?c.n*30+12:c.t==='VR'?74:30, hh=c.t==='lamp'?42:c.t==='VR'?40:28, cy=c.t==='lamp'&&rg.view==='pic'?c.y-12:c.y;
+      if (Math.abs(ux-c.x)<=hw && Math.abs(uy-cy)<=hh){ hit=c; break; } }
+    if (!hit && lastC.junc.some(j=>Math.hypot(ux-j[0],uy-j[1])<12)) hit={t:'junc'};
+    if (hit){ if (hit.t==='sw'){ $('sw').checked=!$('sw').checked; S.sw=$('sw').checked; }
+      S.sel=hit.t==='junc'?'junc':compKey(hit); const inf=INFO[infoKey(hit)];
+      let extra=''; if (hit.t==='A') extra=` It reads <b>${S.hide?'?':fA(hit.val)}</b>.`; if (hit.t==='V') extra=` It reads <b>${S.hide?'?':fV(hit.val)}</b>.`;
+      if (hit.t==='R'||hit.t==='VR') extra=` This one is <b>${hit.val} Ω</b>.`; if (hit.t==='sw') extra=` It is now <b>${S.sw?'closed':'open'}</b>.`;
+      $('info').innerHTML=`<b>${inf[0]}.</b> ${inf[1]}${extra} <i>${inf[2]}</i>`; return; }
+  }
+});
+
+// ---------------------------------------------------------------- controls
+const seg=(id,fn)=>$(id).addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b||b.disabled) return; [...$(id).children].forEach(x=>x.setAttribute('aria-pressed',x===b)); fn(b.dataset.v); });
+function showCtl(){
+  const m=S.mode; $('circCtl').classList.toggle('hide',m==='sym'); $('circCtl').style.display=m==='sym'?'':'flex';
+  $('symCtl').classList.toggle('hide',m!=='sym'); $('symCtl').style.display=m==='sym'?'flex':'';
+  for (const [k,id] of [['simple','simpleCtl'],['lamps','lampsCtl'],['var','varCtl'],['res','resCtl']]) $(id).classList.toggle('hide',m!==k);
+  const can=S.nL>=2; $('blown').disabled=!can; $('blownWrap').style.opacity=can?1:0.45; $('blownLbl').textContent=can?'Lamp 2 has blown (broken filament)':'Lamp 2 has blown (needs 2 or more lamps)';
+}
+seg('modeSeg',v=>{ S.mode=v; S.sel=null; $('info').innerHTML='Tap any part of the circuit to learn its name and what it does.'; showCtl(); });
+seg('viewSeg',v=>S.view=v);
+seg('cellSeg',v=>S.cells=+v);
+seg('ammSeg',v=>S.amm=v);
+seg('arrSeg',v=>S.arr=v);
+seg('nLampSeg',v=>{ S.nL=+v; showCtl(); });
+seg('rArrSeg',v=>S.rArr=v);
+seg('nResSeg',v=>S.nR=+v);
+$('blown').addEventListener('change',()=>S.blown=$('blown').checked);
+$('sw').addEventListener('change',()=>S.sw=$('sw').checked);
+$('hideRead').addEventListener('change',()=>S.hide=$('hideRead').checked);
+$('vr').addEventListener('input',()=>{ S.vr=+$('vr').value; $('vrV').textContent=S.vr+' Ω'; });
+$('hideNames').addEventListener('change',()=>{ S.hideNames=$('hideNames').checked; S.revealed.clear(); });
+$('quiz').addEventListener('click',()=>{ S.hideNames=true; $('hideNames').checked=true; S.revealed.clear(); S.score=0; S.tries=0; S.quiz=null; newTarget(); S.selSym=null; $('symFb').className='fb'; $('symFb').innerHTML=`Find the <b>${S.quiz}</b> and tap it.`; });
+$('symReset').addEventListener('click',()=>{ S.quiz=null; S.hideNames=false; $('hideNames').checked=false; S.revealed.clear(); S.selSym=null; $('symFb').className='fb'; $('symFb').innerHTML='Tap a card to see its name and what it does.'; });
+showCtl(); requestAnimationFrame(frame);
+})();
+</script>

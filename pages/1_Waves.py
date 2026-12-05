@@ -22,13 +22,15 @@ APPLETS = [
              "Tick **Remove the air**. The cone still moves. Explain to your partner why no sound would be heard.",
              "Echo mode: set the wall to 170 m and clap. Before the stopwatch stops, predict the time. Then try 340 m: does the time double?",
          ]),
-    dict(name="Ripple Tank", file="ripple-tank", height=760,
-         blurb="A ripple tank seen from above. Bright lines are wavefronts. The cork shows that the water bobs but is not carried along.",
+    dict(name="Ripple Tank", file="ripple-tank", height=780,
+         blurb="A ripple tank seen from above, with a **side view** of the water underneath. Each bright line is a **wavefront** (a crest): the dashed lines join it to its crest in the side view. Measure λ with the ruler, time a crest with the stopwatch, then send the waves over a glass plate into **shallow water**.",
          tasks=[
-             "**Predict:** if you raise the frequency, will the wavefronts get closer together or further apart? Test it and read the λ readout.",
-             "Does the wave speed change when you change the frequency? Why do you think the speed stays fixed in a ripple tank?",
-             "Switch between the point dipper and the bar. Describe the shape of the wavefronts in each case.",
-             "Watch the cork in the side view for 10 seconds. Where does it end up?",
+             "**Predict:** if you raise the frequency, will the wavefronts get closer together or further apart? Test it and measure λ with the ruler.",
+             "Does the wave speed change when you change the frequency? Press **Time one crest** and work out distance ÷ time at two different frequencies.",
+             "Switch between the straight bar and the point dipper. Describe the shape of the wavefronts in each case.",
+             "Watch the cork for 10 seconds. Where does it end up? What does this tell you a wave carries?",
+             "**Shallow water**, plate edge at 0°: **predict** which of f, λ and v will change over the plate. Check with the ruler and the table.",
+             "Tilt the plate edge to 30°. Describe what happens to the wavefronts and to the ray. Does the ray bend towards or away from the normal?",
          ]),
 ]
 

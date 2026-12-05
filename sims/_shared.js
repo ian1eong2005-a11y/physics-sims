@@ -178,4 +178,7 @@
     initLayers(stage, bar);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initUX); else initUX();
+  // SIM_OPTS.lo replaces the header's syllabus label, so a 5086 applet reused on a Lower Sec page shows the Lower Sec reference.
+  function relabel() { const o = window.SIM_OPTS || {}; if (!o.lo) return; document.querySelectorAll('header .lo').forEach(el => { el.textContent = o.lo; }); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', relabel); else relabel();
 })();

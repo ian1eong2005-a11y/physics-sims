@@ -3,19 +3,20 @@
 
 <header>
   <h1>Charge and Current Lab</h1>
-  <span class="lo">5086 · 12a–12j · charges, current as flow of charge, Q = It, V = IR, resistance of a wire</span>
+  <span class="lo">5086 · 12a–12j · two kinds of charge, like repel and unlike attract, current as flow of charge, Q = It, V = IR, resistance of a wire</span>
 </header>
 
 <div class="wrap">
   <div class="stage">
-    <canvas id="c" width="900" height="500" aria-label="Charges attracting or repelling, or a circuit with moving charges"></canvas>
+    <canvas id="c" width="900" height="500" aria-label="Charged balls on threads attracting or repelling, a mystery charged ball, or a circuit with moving charges"></canvas>
     <p class="notice" id="notice"></p>
   </div>
   <div class="panel">
     <div class="ctl">
       <span class="lbl">Mode</span>
-      <div class="seg" id="modeSeg">
-        <button data-v="charges" aria-pressed="true">Charges</button>
+      <div class="seg three" id="modeSeg">
+        <button data-v="charges" aria-pressed="true">Like and unlike</button>
+        <button data-v="mystery" aria-pressed="false">Mystery ball</button>
         <button data-v="current" aria-pressed="false">Current in a wire</button>
       </div>
     </div>
@@ -31,6 +32,24 @@
       </div>
       <div class="read" data-layer="readout">
         <div><small>Result</small><span id="rRes">–</span></div>
+        <div><small>Unit of charge</small><span>coulomb (C)</span></div>
+      </div>
+    </div>
+
+    <div id="myCtl" class="hide" style="flex-direction:column;gap:14px">
+      <div class="ctl">
+        <span class="lbl">Charge on the rod</span>
+        <div class="seg" id="rod"><button data-v="1" aria-pressed="true">+</button><button data-v="-1" aria-pressed="false">−</button></div>
+      </div>
+      <div class="buttons"><button class="btn primary" id="bring">Bring the rod near</button></div>
+      <div class="ctl">
+        <span class="lbl">The mystery ball is…</span>
+        <div class="seg" id="guess"><button data-v="1" aria-pressed="false">+</button><button data-v="-1" aria-pressed="false">−</button></div>
+      </div>
+      <div class="fb" id="fb">Test the ball with the rod first, then choose + or −.</div>
+      <div class="buttons"><button class="btn" id="newBall">New mystery ball</button></div>
+      <div class="read" data-layer="readout">
+        <div><small>Correct</small><span id="rScore">0 of 0</span></div>
         <div><small>Unit of charge</small><span>coulomb (C)</span></div>
       </div>
     </div>
@@ -73,9 +92,12 @@
 <script>
 // Show / hide layers (sims/_shared.js)
 window.SIM_LAYERS=[
-  {id:'forces',label:'Force arrows',modes:['charges'],simple:true},
+  {id:'forces',label:'Force arrows',modes:['charges','mystery'],simple:true},
   {id:'heading',label:'Heading (attract / repel)',modes:['charges'],simple:true},
+  {id:'log',label:'What you saw (list of tests)',modes:['mystery'],simple:true},
+  {id:'rule',label:'Rule reminder (like repel, unlike attract)',modes:['mystery'],on:false},
   {id:'charges',label:'Moving charges (dots)',modes:['current'],simple:true},
+  {id:'gate',label:'Counting point at the ammeter',modes:['current'],simple:true},
   {id:'meter',label:'Ammeter reading',modes:['current'],simple:true},
   {id:'labels',label:'Labels (wire, battery voltage)',modes:['current']},
   {id:'direction',label:'Which way the charges flow (sentence)',modes:['current']},
@@ -87,68 +109,148 @@ window.SIM_LAYERS=[
 const cv=document.getElementById('c'), ctx=cv.getContext('2d');
 const $=id=>document.getElementById(id);
 const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-let mode='charges', qa=1, qb=-1, thick=2, flow='e', running=true, t=0, Q=0, last=performance.now(), sep=0, phase=0;
+let mode='charges', qa=1, qb=-1, thick=2, flow='e', running=true, t=0, Q=0, last=performance.now(), off=0;
+const FONT='IBM Plex Sans, sans-serif';
+
+// ---------- swinging balls (damped pendulums) ----------
+const swing={a:{th:0,w:0},b:{th:0,w:0},m:{th:0,w:0}};
+function stepSwing(s,target,dt){ const n=Math.max(1,Math.ceil(dt/0.005)), h=dt/n; for(let i=0;i<n;i++){ s.w+=(-9*(s.th-target)-2.2*s.w)*h; s.th+=s.w*h; } }
+function support(x1,x2,y,fg,line){ ctx.fillStyle=line; ctx.fillRect(x1,y-12,x2-x1,12); ctx.strokeStyle=fg; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(x1,y); ctx.lineTo(x2,y); ctx.stroke(); ctx.lineWidth=1; }
+function ball(x,y,r,q,hidden){ // q = +1 / -1; hidden draws a grey ball with a question mark
+  const hot=css('--hot'),cold=css('--cold'),muted=css('--muted');
+  ctx.fillStyle=hidden?muted:(q>0?hot:cold); ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fill();
+  ctx.fillStyle='#fff'; ctx.textAlign='center';
+  if (hidden){ ctx.font='700 34px '+FONT; ctx.fillText('?',x,y+12); return; }
+  ctx.font='700 17px '+FONT; const s=q>0?'+':'−';
+  [[0,0],[-14,-13],[14,-13],[-14,13],[14,13]].forEach(([dx,dy])=>ctx.fillText(s,x+dx,y+dy+6));
+}
+function harrow(x,y,len,col){ // horizontal arrow from x, signed length
+  const d=Math.sign(len)||1, L=Math.abs(len); ctx.strokeStyle=col; ctx.fillStyle=col; ctx.lineWidth=4;
+  ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x+d*(L-12),y); ctx.stroke(); ctx.lineWidth=1;
+  ctx.beginPath(); ctx.moveTo(x+d*L,y); ctx.lineTo(x+d*(L-14),y-9); ctx.lineTo(x+d*(L-14),y+9); ctx.fill(); }
 
 function drawCharges(dt){
-  const W=cv.width,H=cv.height, fg=css('--fg'),muted=css('--muted'),line=css('--line'),hot=css('--hot'),cold=css('--cold');
+  const W=cv.width,H=cv.height, fg=css('--fg'),muted=css('--muted'),line=css('--line');
   ctx.clearRect(0,0,W,H);
-  const attract=qa!==qb; const target=attract?-40:40; sep+= (target-sep)*Math.min(1,dt*2);
-  const cy=230, ax=330-sep, bx=570+sep;
-  const ball=(x,q)=>{ ctx.fillStyle=q>0?hot:cold; ctx.beginPath(); ctx.arc(x,cy,46,0,7); ctx.fill(); ctx.fillStyle='#fff'; ctx.font='700 44px IBM Plex Sans, sans-serif'; ctx.textAlign='center'; ctx.fillText(q>0?'+':'−', x, cy+16); };
-  ball(ax,qa); ball(bx,qb);
-  // force arrows
-  const arrow=(x,d)=>{ const L=90; ctx.strokeStyle=fg; ctx.fillStyle=fg; ctx.lineWidth=4; ctx.beginPath(); ctx.moveTo(x,cy-80); ctx.lineTo(x+d*L,cy-80); ctx.stroke(); ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(x+d*(L+14),cy-80); ctx.lineTo(x+d*L,cy-90); ctx.lineTo(x+d*L,cy-70); ctx.fill(); };
-  if (layer('forces')){ arrow(ax, attract?1:-1); arrow(bx, attract?-1:1); }
+  const attract=qa!==qb, A=0.32, L=230, top=70, r=34, pa=310, pb=590;
+  stepSwing(swing.a, attract?A:-A, dt); stepSwing(swing.b, attract?-A:A, dt);
+  support(220,680,top,fg,line);
+  const xa=pa+L*Math.sin(swing.a.th), ya=top+L*Math.cos(swing.a.th), xb=pb+L*Math.sin(swing.b.th), yb=top+L*Math.cos(swing.b.th);
+  ctx.strokeStyle=muted; ctx.lineWidth=1.5; ctx.beginPath(); ctx.moveTo(pa,top); ctx.lineTo(xa,ya); ctx.moveTo(pb,top); ctx.lineTo(xb,yb); ctx.stroke(); ctx.lineWidth=1;
+  // dashed lines where the balls would hang if uncharged
+  ctx.strokeStyle=line; ctx.setLineDash([4,5]); ctx.beginPath(); ctx.moveTo(pa,top); ctx.lineTo(pa,top+L); ctx.moveTo(pb,top); ctx.lineTo(pb,top+L); ctx.stroke(); ctx.setLineDash([]);
+  ball(xa,ya,r,qa); ball(xb,yb,r,qb);
+  if (layer('forces')){ const fy=Math.max(ya,yb)+64; harrow(xa,fy,attract?50:-50,fg); harrow(xb,fy,attract?-50:50,fg);
+    ctx.fillStyle=muted; ctx.font='13px '+FONT; ctx.textAlign='center'; ctx.fillText('electric force on each ball', (xa+xb)/2, fy+30); }
   ctx.fillStyle=fg; ctx.font='600 20px Bricolage Grotesque, sans-serif'; ctx.textAlign='center';
-  if (layer('heading')) ctx.fillText(attract?'Unlike charges attract':'Like charges repel', W/2, 70);
-  ctx.fillStyle=muted; ctx.font='13px IBM Plex Sans, sans-serif';
+  if (layer('heading')) ctx.fillText(attract?'Unlike charges attract':'Like charges repel', W/2, 40);
+  ctx.fillStyle=muted; ctx.font='13px '+FONT; ctx.textAlign='left';
   if (layer('text')){
-    ctx.fillText('The arrows show the electric force on each ball. The forces are equal in size and opposite in direction.', W/2, 360);
-    ctx.fillText('Charge is measured in coulombs (C). One electron carries a tiny negative charge; a coulomb is about 6 × 10¹⁸ of them.', W/2, 384); }
+    ['Each ball hangs on an','insulating thread.','','Dashed line: where it','would hang if it had','no charge.'].forEach((s,i)=>ctx.fillText(s, 712, 110+i*20));
+    ctx.textAlign='center';
+    ctx.fillText('The forces on the two balls are equal in size and opposite in direction.', W/2, 450);
+    ctx.fillText('Charge is measured in coulombs (C). One electron carries a tiny negative charge; 1 C is about 6 × 10¹⁸ electrons.', W/2, 474); }
   $('rRes').textContent=attract?'attract':'repel';
 }
 
+// ---------- mystery ball ----------
+let myQ=Math.random()<.5?1:-1, rodQ=1, near=false, rodX=150, guessV=null, answered=false, right=0, total=0, seen=[];
+function drawMystery(dt){
+  const W=cv.width,H=cv.height, fg=css('--fg'),muted=css('--muted'),line=css('--line'),hot=css('--hot'),cold=css('--cold'),good=css('--good');
+  ctx.clearRect(0,0,W,H);
+  rodX+=((near?430:150)-rodX)*Math.min(1,dt*3);
+  const L=250, top=40, r=32, p=610, by0=top+L;
+  const bxNow=p+L*Math.sin(swing.m.th), d=Math.max(40,bxNow-rodX);
+  const f=Math.min(1.3,(140/d)**2), repel=myQ*rodQ>0, target=(repel?1:-1)*0.34*f*(rodX>160?1:0);
+  stepSwing(swing.m,target,dt);
+  if (near && rodX>415){ const s=(rodQ>0?'+':'−')+' rod: ball '+(repel?'repelled (pushed away)':'attracted (pulled closer)'); if(!seen.includes(s)) seen.push(s); }
+  support(500,720,top,fg,line);
+  const bx=p+L*Math.sin(swing.m.th), by=top+L*Math.cos(swing.m.th);
+  ctx.strokeStyle=line; ctx.setLineDash([4,5]); ctx.beginPath(); ctx.moveTo(p,top); ctx.lineTo(p,by0); ctx.stroke(); ctx.setLineDash([]);
+  ctx.strokeStyle=muted; ctx.lineWidth=1.5; ctx.beginPath(); ctx.moveTo(p,top); ctx.lineTo(bx,by); ctx.stroke(); ctx.lineWidth=1;
+  ball(bx,by,r,myQ,!answered);
+  // the rod, held from the left
+  const ry=by0, rl=330, rx0=rodX-rl;
+  ctx.fillStyle=css('--bg'); ctx.strokeStyle=fg; ctx.beginPath(); ctx.roundRect(rx0,ry-13,rl,26,13); ctx.fill(); ctx.stroke();
+  ctx.fillStyle=muted; ctx.beginPath(); ctx.roundRect(rx0,ry-15,90,30,10); ctx.fill();
+  ctx.fillStyle=rodQ>0?hot:cold; ctx.font='700 18px '+FONT; ctx.textAlign='center';
+  for (let i=0;i<5;i++) ctx.fillText(rodQ>0?'+':'−', rodX-20-i*30, ry+6);
+  ctx.fillStyle=muted; ctx.font='13px '+FONT; ctx.fillText('charged rod (held)', Math.max(70,rodX-150), ry+38);
+  if (layer('forces') && rodX>200 && f>0.12){ harrow(bx+(repel?r+6:-r-6), by, (repel?1:-1)*(30+50*Math.min(1,f)), fg); }
+  ctx.textAlign='left';
+  if (layer('log')){ ctx.fillStyle=fg; ctx.font='600 14px '+FONT; ctx.fillText('What you saw', 30, 70);
+    ctx.font='13px '+FONT; ctx.fillStyle=muted; if(!seen.length) ctx.fillText('(nothing yet: bring the rod near)', 30, 94);
+    seen.forEach((s,i)=>{ ctx.fillStyle=s.includes('repelled')?hot:cold; ctx.fillText(s, 30, 94+i*22); }); }
+  ctx.fillStyle=muted; ctx.font='13px '+FONT;
+  if (layer('rule')) { ctx.fillStyle=fg; ctx.font='600 14px '+FONT; ctx.fillText('Like charges repel. Unlike charges attract.', 30, 160); }
+  ctx.fillStyle=muted; ctx.font='13px '+FONT; ctx.textAlign='center';
+  if (layer('text')){ ctx.fillText('The ball carries a charge, but you cannot see which kind. Bring the charged rod near and watch which way it swings.', W/2, 440);
+    ctx.fillText('Then change the charge on the rod and test again. Does the result agree?', W/2, 464); }
+  if (answered){ ctx.fillStyle=guessV===myQ?good:hot; ctx.font='600 16px '+FONT; ctx.textAlign='center'; ctx.fillText(guessV===myQ?'Correct':'Not this time', bx, by+r+28); }
+}
+function newBall(){ myQ=Math.random()<.5?1:-1; answered=false; guessV=null; seen=[]; near=false; $('bring').textContent='Bring the rod near';
+  [...$('guess').children].forEach(x=>x.setAttribute('aria-pressed',false)); $('fb').className='fb'; $('fb').textContent='Test the ball with the rod first, then choose + or −.'; }
+function judge(g){ guessV=g;
+  if (!answered){ answered=true; total++; if (g===myQ) right++; }
+  const s=myQ>0?'positive (+)':'negative (−)', ok=g===myQ;
+  const why = myQ>0 ? 'A + rod repels it (like charges repel) and a − rod attracts it (unlike charges attract).' : 'A − rod repels it (like charges repel) and a + rod attracts it (unlike charges attract).';
+  $('fb').className='fb '+(ok?'ok':'bad'); $('fb').innerHTML=`<b>${ok?'Correct.':'Not quite.'}</b> The ball is ${s}. ${why}${seen.length?'':' Next time test it with the rod before you answer.'}`;
+  $('rScore').textContent=right+' of '+total; }
+
+// ---------- current in a wire ----------
 function R(){ return 0.2*(+$('len').value)/thick; } // 50 cm medium → 5 Ω
 function drawCurrent(dt){
-  const W=cv.width,H=cv.height, fg=css('--fg'),muted=css('--muted'),line=css('--line'),acc=css('--accent'),hot=css('--hot'),cold=css('--cold');
-  const V=+$('emf').value, r=R(), I=V/r; if (running){ t+=dt; Q+=I*dt; phase+=I*dt*0.5; }
+  const W=cv.width,H=cv.height, fg=css('--fg'),muted=css('--muted'),acc=css('--accent'),hot=css('--hot'),cold=css('--cold');
+  const V=+$('emf').value, r=R(), I=V/r;
+  const L=120, Rr=780, T=90, B=360, perim=2*((Rr-L)+(B-T)), n=Math.round(perim/28), sp=perim/n;
+  const dirSign = flow==='c' ? 1 : -1; // s increases clockwise (top L→R, right T→B, bottom R→L, left B→T); conventional current leaves + (left of battery) along the bottom → s increasing
+  if (running){ t+=dt; Q+=I*dt; off+=I*sp*dt; } // each dot stands for 1 C: I dots cross any point every second
   ctx.clearRect(0,0,W,H);
-  // circuit rectangle
-  const L=120, Rr=780, T=90, B=360; ctx.strokeStyle=fg; ctx.lineWidth=3; ctx.beginPath(); ctx.rect(L,T,Rr-L,B-T); ctx.stroke(); ctx.lineWidth=1;
-  // battery at bottom centre
+  ctx.strokeStyle=fg; ctx.lineWidth=3; ctx.beginPath(); ctx.rect(L,T,Rr-L,B-T); ctx.stroke(); ctx.lineWidth=1;
+  // battery at bottom centre (long thin plate = +, short thick plate = −)
   const bx=450; ctx.fillStyle=css('--panel'); ctx.fillRect(bx-40,B-20,80,40);
   ctx.strokeStyle=fg; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(bx-12,B-26); ctx.lineTo(bx-12,B+26); ctx.stroke(); ctx.lineWidth=6; ctx.beginPath(); ctx.moveTo(bx+12,B-14); ctx.lineTo(bx+12,B+14); ctx.stroke(); ctx.lineWidth=1;
-  ctx.fillStyle=fg; ctx.font='600 13px IBM Plex Sans, sans-serif'; ctx.textAlign='center'; ctx.fillText('+', bx-24, B+42); ctx.fillText('−', bx+24, B+42); if (layer('labels')) ctx.fillText(V+' V', bx, B-30);
+  ctx.fillStyle=fg; ctx.font='600 15px '+FONT; ctx.textAlign='center'; ctx.fillText('+', bx-24, B+42); ctx.fillText('−', bx+24, B+42); ctx.font='600 13px '+FONT; if (layer('labels')) ctx.fillText(V+' V', bx, B-30);
   // resistance wire at top: length ∝ slider, thickness ∝ thick
   const wl=(+$('len').value)/100*400, wx=450-wl/2; ctx.fillStyle=css('--panel'); ctx.fillRect(wx-4,T-16,wl+8,32);
   ctx.strokeStyle=hot; ctx.lineWidth=2+thick*2; ctx.beginPath(); ctx.moveTo(wx,T); ctx.lineTo(wx+wl,T); ctx.stroke(); ctx.lineWidth=1;
-  ctx.fillStyle=muted; ctx.font='12px IBM Plex Sans, sans-serif'; if (layer('labels')) ctx.fillText(`resistance wire · ${$('len').value} cm · ${thick===1?'thin':thick===2?'medium':'thick'} · R = ${r.toFixed(1)} Ω`, 450, T-24);
+  ctx.fillStyle=muted; ctx.font='13px '+FONT; if (layer('labels')) ctx.fillText(`resistance wire · ${$('len').value} cm · ${thick===1?'thin':thick===2?'medium':'thick'} · R = ${r.toFixed(1)} Ω`, 450, T-24);
   // ammeter on the right side
-  ctx.fillStyle=css('--panel'); ctx.beginPath(); ctx.arc(Rr,225,28,0,7); ctx.fill(); ctx.strokeStyle=fg; ctx.stroke(); ctx.fillStyle=fg; ctx.font='700 18px IBM Plex Sans, sans-serif'; ctx.fillText('A', Rr, 232);
-  ctx.font='12px IBM Plex Mono, monospace'; if (layer('meter')) ctx.fillText(I.toFixed(2)+' A', Rr, 275);
+  const ay=250; ctx.fillStyle=css('--panel'); ctx.beginPath(); ctx.arc(Rr,ay,28,0,7); ctx.fill(); ctx.strokeStyle=fg; ctx.lineWidth=2; ctx.stroke(); ctx.lineWidth=1; ctx.fillStyle=fg; ctx.font='700 18px '+FONT; ctx.fillText('A', Rr, ay+7);
+  ctx.font='13px IBM Plex Mono, monospace'; ctx.textAlign='left'; if (layer('meter')) ctx.fillText(I.toFixed(2)+' A', Rr+36, ay+5);
+  // counting point just above the ammeter
+  const gy=170;
+  if (layer('gate')){ ctx.strokeStyle=acc; ctx.lineWidth=2; ctx.setLineDash([5,4]); ctx.beginPath(); ctx.moveTo(Rr-26,gy); ctx.lineTo(Rr+26,gy); ctx.stroke(); ctx.setLineDash([]); ctx.lineWidth=1;
+    ctx.fillStyle=acc; ctx.font='600 13px '+FONT; ctx.textAlign='right'; ctx.fillText('counting point', Rr-34, gy-4); ctx.fillText('1 dot = 1 C', Rr-34, gy+14); }
   // moving charges along the loop
-  const perim=2*((Rr-L)+(B-T)); const n=Math.round(perim/28);
   const pos=s=>{ s=((s%perim)+perim)%perim; if (s<(Rr-L)) return [L+s,T]; s-=(Rr-L); if (s<(B-T)) return [Rr,T+s]; s-=(B-T); if (s<(Rr-L)) return [Rr-s,B]; s-=(Rr-L); return [L,B-s]; };
-  // conventional current: clockwise? battery + is on the left (bx-24) so conventional current leaves + and goes left along the bottom → anticlockwise... define: conventional current flows from + (left) around: bottom-left → up left side → top → down right side → back to − (right). That is clockwise in screen coords starting at bottom-left going up.
-  const dirSign = flow==='c' ? 1 : -1; // s increases clockwise (top L→R, right T→B, bottom R→L, left B→T)
-  if (layer('charges')) for (let i=0;i<n;i++){ const s=i*perim/n + dirSign*phase*60; const [x,y]=pos(s); if (Math.abs(x-bx)<40 && y===B) continue; if (y===T && x>wx && x<wx+wl && (i%2)) continue;
-    ctx.fillStyle=flow==='e'?cold:hot; ctx.beginPath(); ctx.arc(x,y,5,0,7); ctx.fill(); ctx.fillStyle='#fff'; ctx.font='700 9px IBM Plex Sans, sans-serif'; ctx.fillText(flow==='e'?'−':'+', x, y+3); }
+  ctx.textAlign='center';
+  if (layer('charges')) for (let i=0;i<n;i++){ const s=i*sp + dirSign*off; const [x,y]=pos(s);
+    if (Math.abs(x-bx)<40 && y===B) continue; if (x===Rr && Math.abs(y-ay)<30) continue;
+    if (layer('gate') && x===Rr && Math.abs(y-gy)<sp*0.3){ ctx.strokeStyle=acc; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(x,y,10,0,7); ctx.stroke(); ctx.lineWidth=1; }
+    ctx.fillStyle=flow==='e'?cold:hot; ctx.beginPath(); ctx.arc(x,y,6,0,7); ctx.fill(); ctx.fillStyle='#fff'; ctx.font='700 11px '+FONT; ctx.fillText(flow==='e'?'−':'+', x, y+4); }
   // direction label, working and tip: the lines that are shown stack up from B+70 (no gaps)
   let ty=B+70; ctx.textAlign='left';
-  if (layer('direction')){ ctx.fillStyle=flow==='e'?cold:hot; ctx.font='600 13px IBM Plex Sans, sans-serif';
+  if (layer('direction')){ ctx.fillStyle=flow==='e'?cold:hot; ctx.font='600 13px '+FONT;
     ctx.fillText(flow==='e' ? 'Electron flow: − terminal → around → + terminal' : 'Conventional current: + terminal → around → − terminal (the opposite way to the electrons)', L, ty); ty+=26; }
-  ctx.fillStyle=fg; ctx.font='13px IBM Plex Sans, sans-serif';
-  if (layer('working')){ ctx.fillText(`Current I = rate of flow of charge. Here ${I.toFixed(2)} C passes the ammeter every second. Charge so far: Q = I × t = ${I.toFixed(2)} × ${t.toFixed(0)} = ${Q.toFixed(0)} C`, L, ty); ty+=24; }
+  ctx.fillStyle=fg; ctx.font='13px '+FONT;
+  if (layer('working')){ ctx.fillText(`Current I = rate of flow of charge: ${I.toFixed(2)} C passes the counting point every second. So far Q = I × t = ${I.toFixed(2)} × ${t.toFixed(0)} = ${Q.toFixed(0)} C`, L, ty); ty+=24; }
   ctx.fillStyle=muted; if (layer('text')) ctx.fillText('Make the wire longer: more resistance, smaller current, slower dots. Make it thicker: less resistance.', L, ty);
-  $('rR').textContent=r.toFixed(1)+' Ω'; $('rI').textContent=(V? I.toFixed(2):'0.00')+' A'; $('rT').textContent=t.toFixed(0)+' s'; $('rQ').textContent=Q.toFixed(0)+' C';
+  $('rR').textContent=r.toFixed(1)+' Ω'; $('rI').textContent=(V? I.toFixed(2):'0.00')+' A'; $('rT').textContent=t.toFixed(1)+' s'; $('rQ').textContent=Q.toFixed(1)+' C';
 }
-function frame(now){ const dt=Math.min(0.05,(now-last)/1000); last=now; if (mode==='charges') drawCharges(dt); else drawCurrent(dt); requestAnimationFrame(frame); }
-function notice(){ $('notice').innerHTML = mode==='charges'
-  ? '<b>What to notice.</b> There are two kinds of charge, positive and negative. Like charges repel, unlike charges attract. Charge is measured in coulombs.'
-  : '<b>What to notice.</b> Current is the rate of flow of charge (I = Q/t, in amperes = coulombs per second). Electrons flow from − to +; conventional current is drawn the other way, from + to −. The current depends on the e.m.f. and the resistance: I = V/R. A longer wire has more resistance; a thicker wire has less.'; }
+function frame(now){ const dt=Math.min(0.05,(now-last)/1000); last=now; if (mode==='charges') drawCharges(dt); else if (mode==='mystery') drawMystery(dt); else drawCurrent(dt); requestAnimationFrame(frame); }
+const NOTES={
+  charges:'<b>What to notice.</b> There are two kinds of charge, positive and negative. Like charges repel and the threads swing apart. Unlike charges attract and the balls swing together. Charge is measured in coulombs (C).',
+  mystery:'<b>What to notice.</b> You cannot see a charge, but you can test it. If a + rod repels the ball, the ball must be +, because like charges repel. Test with both rods: the two results should agree.',
+  current:'<b>What to notice.</b> Current is the rate of flow of charge (I = Q/t, in amperes = coulombs per second). Count the dots crossing the counting point in one second: that number is the current. Electrons flow from − to +; conventional current is drawn the other way, from + to −. A longer wire has more resistance; a thicker wire has less.'};
+function notice(){ $('notice').innerHTML=NOTES[mode]; }
 const seg=(id,fn)=>$(id).addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; [...$(id).children].forEach(x=>x.setAttribute('aria-pressed',x===b)); fn(b.dataset.v); });
-seg('modeSeg',v=>{ mode=v; $('chCtl').classList.toggle('hide',mode!=='charges'); $('cuCtl').classList.toggle('hide',mode!=='current'); $('cuCtl').style.display=mode==='current'?'flex':''; notice(); });
+const show=(id,on)=>{ $(id).classList.toggle('hide',!on); $(id).style.display=on?'flex':''; };
+seg('modeSeg',v=>{ mode=v; show('chCtl',mode==='charges'); show('myCtl',mode==='mystery'); show('cuCtl',mode==='current'); notice(); });
 seg('qa',v=>qa=+v); seg('qb',v=>qb=+v); seg('thick',v=>thick=+v); seg('flow',v=>flow=v);
+seg('rod',v=>rodQ=+v); seg('guess',v=>judge(+v));
+$('bring').addEventListener('click',()=>{ near=!near; $('bring').textContent=near?'Take the rod away':'Bring the rod near'; });
+$('newBall').addEventListener('click',newBall);
 $('emf').addEventListener('input',()=>$('emfV').textContent=$('emf').value+' V');
 $('len').addEventListener('input',()=>$('lenV').textContent=$('len').value+' cm');
 $('play').addEventListener('click',()=>{ running=!running; $('play').textContent=running?'Pause':'Play'; });

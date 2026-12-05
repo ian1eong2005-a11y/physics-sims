@@ -2,151 +2,369 @@
 <meta charset="utf-8">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Mono:wght@500&display=swap" media="print" onload="this.media='all'">
 <style>
-:root{
-  --bg:#eef1f4; --panel:#ffffff; --fg:#1d2430; --muted:#5b6675; --line:#cfd6de;
-  --accent:#1f6feb; --water:#2a7de1; --crest:#ffffff; --cork:#e4572e; --mark:#2e9e5b;
-  --display:"Bricolage Grotesque",system-ui,sans-serif; --body:"IBM Plex Sans",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,monospace;
-}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#141920;--panel:#1d242e;--fg:#e8edf3;--muted:#98a4b3;--line:#303a47;--accent:#5a9cff;--water:#1d4f8a;--cork:#ff7a50;--mark:#4cc078;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#141920;--panel:#1d242e;--fg:#e8edf3;--muted:#98a4b3;--line:#303a47;--accent:#5a9cff;--water:#1d4f8a;--cork:#ff7a50;--mark:#4cc078;color-scheme:dark}
-*{box-sizing:border-box}
-body{background:var(--bg);color:var(--fg);font-family:var(--body);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:16px;line-height:1.45}
-header{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px;margin-bottom:12px}
-h1{font-family:var(--display);font-weight:700;font-size:1.5rem;margin:0}
-.lo{font-family:var(--mono);font-size:.78rem;color:var(--muted)}
-.wrap{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px}
-@media (max-width:820px){.wrap{grid-template-columns:1fr}}
-.stage{min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px}
-canvas{display:block;width:100%;height:auto}
-.notice{font-size:.9rem;color:var(--muted);margin:8px 2px 0}
-.notice b{color:var(--fg)}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:14px;align-self:start}
-.ctl{display:flex;flex-direction:column;gap:6px}
-label,.lbl{font-size:.82rem;font-weight:600;letter-spacing:.02em;text-transform:uppercase;color:var(--muted)}
-.row{display:flex;align-items:center;gap:8px}
-.val{font-family:var(--mono);font-size:.85rem;margin-left:auto;font-variant-numeric:tabular-nums}
-input[type=range]{width:100%;accent-color:var(--accent)}
-.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px}
-.seg button{font:inherit;font-size:.85rem;padding:6px 4px;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:6px;cursor:pointer}
-.seg button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
-.check{display:flex;align-items:center;gap:8px;font-size:.9rem;text-transform:none;letter-spacing:0;font-weight:400;color:var(--fg)}
-.check input{accent-color:var(--accent);width:16px;height:16px}
-.buttons{display:flex;gap:8px}
-.btn{flex:1;font:inherit;font-weight:600;padding:9px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg);cursor:pointer}
-.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
-.read{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
-.read div{background:var(--bg);border-radius:8px;padding:8px 4px}
-.read span{display:block;font-family:var(--mono);font-size:1rem;font-variant-numeric:tabular-nums}
-.read small{color:var(--muted);font-size:.72rem;text-transform:uppercase;letter-spacing:.04em}
+:root{ --water:#2a7de1; --surf:#174f9e; --cork:#e4572e; --mark:#1b8a4c; --tagc:#ff9f1c; --plate:#9aa5b1; }
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--water:#1d4f8a;--surf:#8cc0ff;--cork:#ff7a50;--mark:#4cc078;--plate:#5d6874}}
+:root[data-theme="dark"]{--water:#1d4f8a;--surf:#8cc0ff;--cork:#ff7a50;--mark:#4cc078;--plate:#5d6874}
+.rt{width:100%;border-collapse:collapse;font-size:.85rem}
+.rt th{text-align:left;font-weight:600;color:var(--muted);padding:4px 4px;font-size:.78rem;text-transform:uppercase;letter-spacing:.03em}
+.rt td{font-family:var(--mono);text-align:right;padding:4px 4px;font-variant-numeric:tabular-nums}
+.rt tr+tr{border-top:1px solid var(--line)}
+.rt thead th{text-align:right}
+.rt thead th:first-child{text-align:left}
+.fb b{font-family:var(--mono);font-weight:500}
 </style>
 
 <header>
   <h1>Ripple Tank</h1>
-  <span class="lo">5086 · 9a–9d · wavefronts, wavelength, frequency and speed</span>
+  <span class="lo">5086 · 9a–9e · wavefronts, crest and trough, λ, f, T, v = fλ, shallow water</span>
 </header>
 
 <div class="wrap">
   <div class="stage">
-    <canvas id="c" width="900" height="470" aria-label="Ripple tank seen from above"></canvas>
-    <p class="notice"><b>What to notice.</b> Each bright line is a wavefront (a line joining points on the same crest). The gap between wavefronts is one wavelength. The cork bobs up and down but is not carried along: the wave carries energy, not water. Change the frequency and watch what happens to the wavelength while the speed stays the same.</p>
+    <canvas id="c" width="900" height="500" aria-label="Ripple tank seen from above, with a side view of the water surface below it"></canvas>
+    <p class="notice" id="notice"></p>
   </div>
 
   <div class="panel">
     <div class="ctl">
-      <span class="lbl">Dipper</span>
-      <div class="seg" id="srcSeg">
-        <button data-v="point" aria-pressed="true">Point (circular)</button>
-        <button data-v="plane" aria-pressed="false">Bar (plane)</button>
+      <span class="lbl">Mode</span>
+      <div class="seg" id="modeSeg">
+        <button data-v="waves" aria-pressed="true">Wavefronts</button>
+        <button data-v="depth" aria-pressed="false">Shallow water</button>
       </div>
     </div>
+
+    <div id="wavesCtl" style="display:flex;flex-direction:column;gap:14px">
+      <div class="ctl">
+        <span class="lbl">Dipper</span>
+        <div class="seg" id="srcSeg">
+          <button data-v="bar" aria-pressed="true">Straight bar</button>
+          <button data-v="point" aria-pressed="false">Point (ball)</button>
+        </div>
+      </div>
+    </div>
+
     <div class="ctl">
-      <div class="row"><label for="freq">Frequency</label><span class="val" id="freqV">2.0 Hz</span></div>
+      <div class="row"><label for="freq">Frequency of the dipper</label><span class="val" id="freqV">2.0 Hz</span></div>
       <input type="range" id="freq" min="1" max="4" step="0.5" value="2">
     </div>
+
+    <div id="depthCtl" class="hide" style="flex-direction:column;gap:14px">
+      <div class="ctl">
+        <div class="row"><label for="ang">Angle of the plate edge</label><span class="val" id="angV">0°</span></div>
+        <input type="range" id="ang" min="0" max="45" step="5" value="0">
+      </div>
+      <label class="check"><input type="checkbox" id="ray" checked> Show a ray and the normal</label>
+    </div>
+
     <div class="ctl">
       <label class="check"><input type="checkbox" id="mark" checked> Mark one wavelength</label>
-      <label class="check"><input type="checkbox" id="cork" checked> Floating cork</label>
-      <label class="check"><input type="checkbox" id="side" checked> Side view of the cork</label>
+      <label class="check" id="corkRow"><input type="checkbox" id="cork" checked> Floating cork</label>
     </div>
-    <div class="read" data-layer="readout">
-      <div><small>Frequency</small><span id="rf">2.0 Hz</span></div>
-      <div><small>Wavelength</small><span id="rl">10 cm</span></div>
-      <div><small>Speed</small><span id="rv">20 cm/s</span></div>
+
+    <div data-layer="readout">
+      <table class="rt" id="readW">
+        <tr><th>Frequency f</th><td id="rf">2.0 Hz</td></tr>
+        <tr><th>Period T = 1/f</th><td id="rT">0.50 s</td></tr>
+        <tr><th>Wavelength λ</th><td id="rl">10.0 cm</td></tr>
+        <tr><th>Speed v = fλ</th><td id="rv">20 cm/s</td></tr>
+      </table>
+      <table class="rt hide" id="readD">
+        <thead><tr><th></th><th>deep</th><th>shallow</th></tr></thead>
+        <tr><th>f</th><td id="df1">2.0 Hz</td><td id="df2">2.0 Hz</td></tr>
+        <tr><th>λ</th><td id="dl1">10.0 cm</td><td id="dl2">6.0 cm</td></tr>
+        <tr><th>v = fλ</th><td id="dv1">20 cm/s</td><td id="dv2">12 cm/s</td></tr>
+      </table>
     </div>
+
+    <div id="tagCtl" style="display:flex;flex-direction:column;gap:8px">
+      <button class="btn" id="tag">Time one crest</button>
+      <div class="fb" id="tagOut">Press to follow the next crest that leaves the dipper with a stopwatch and the ruler.</div>
+    </div>
+
     <div class="ctl">
       <div class="row"><label for="speed">Simulation speed</label><span class="val" id="speedV">0.5×</span></div>
-      <input type="range" id="speed" min="0.1" max="1.5" step="0.1" value="0.5">
+      <input type="range" id="speed" min="0.1" max="1" step="0.1" value="0.5">
     </div>
-    <div class="buttons"><button class="btn primary" id="play">Pause</button></div>
+    <div class="buttons"><button class="btn primary" id="play">Pause</button><button class="btn" id="reset">Reset</button></div>
   </div>
 </div>
 
 <script>
-// Show / hide layers (sims/_shared.js). No #modeSeg: point and bar dipper share one mode ('all').
+// Show / hide layers (sims/_shared.js)
 window.SIM_LAYERS=[
-  {id:'mark',label:'Wavelength marker (λ)',simple:true,input:'mark'},
-  {id:'cork',label:'Floating cork',simple:true,input:'cork'},
-  {id:'side',label:'Side view of the water surface',input:'side'},
-  {id:'labels',label:'Labels on the tank (dipper, cork)'},
-  {id:'readout',label:'Frequency, wavelength and speed readouts'},
+  {id:'shade',label:'Bright crests and dark troughs (shading)'},
+  {id:'fronts',label:'Wavefront lines on the crests',simple:true},
+  {id:'ruler',label:'Ruler (cm)',simple:true},
+  {id:'mark',label:'Wavelength marker (λ)',input:'mark',simple:true},
+  {id:'side',label:'Side view (cross-section of the water)',simple:true},
+  {id:'link',label:'Dashed lines joining crests to wavefronts'},
+  {id:'labels',label:'Labels (dipper, crest, trough, amplitude, depth)'},
+  {id:'cork',label:'Floating cork',modes:['waves'],input:'cork'},
+  {id:'ray',label:'Ray and normal',modes:['depth'],input:'ray',simple:true},
+  {id:'readout',label:'Readouts (f, T, λ, v)'},
 ];
 (() => {
 const cv=document.getElementById('c'), ctx=cv.getContext('2d');
 const $=id=>document.getElementById(id);
 const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-let src='point', t=0, running=true;
-const V=20;                     // wave speed in the tank, cm/s (fixed by the water depth)
-const PX=9;                     // pixels per cm
-const S=()=>({f:+$('freq').value, speed:+$('speed').value});
+// geometry (px). 1 cm in the tank = 8 px; the ruler's 0 is at the dipper.
+const TX=30, TY=34, TW=850, TH=250, DX=50, PX=8, YC=TY+TH/2, PIV={x:DX+50*PX, y:YC};
+const V1=20, V2=12;                       // wave speed in cm/s: deep water, shallow water over the glass plate
+const SY0=386, AP=16, FLOOR=476, PLATE=438, SIDE_TOP=346;   // side view
+const CORKX=DX+80*PX;
+let mode='waves', src='bar', t=0, running=true, tag=null, last=performance.now();
+const off=document.createElement('canvas'), CELL=3; off.width=Math.ceil(TW/CELL); off.height=Math.ceil(TH/CELL);
+const octx=off.getContext('2d'), img=octx.createImageData(off.width, off.height);
+
+function geom(){
+  const f=+$('freq').value, w=2*Math.PI*f, k1=w/V1, k2=w/V2;           // k in rad per cm
+  const th = mode==='depth' ? (+$('ang').value)*Math.PI/180 : 0;
+  const nb={x:Math.cos(th), y:-Math.sin(th)}, tb={x:Math.sin(th), y:Math.cos(th)};   // normal into the shallow side, direction along the edge
+  const r=Math.asin(V2/V1*Math.sin(th));                                // sin i / sin r = v1 / v2
+  const n2={x:Math.cos(r)*nb.x+Math.sin(r)*tb.x, y:Math.cos(r)*nb.y+Math.sin(r)*tb.y};
+  return {f, w, k1, k2, th, r, nb, tb, n2, phB:k1*(PIV.x-DX)/PX, lam1:V1/f, lam2:V2/f, point: mode==='waves' && src==='point'};
+}
+const deep=(x,y,g)=> mode!=='depth' || g.nb.x*(x-PIV.x)+g.nb.y*(y-PIV.y) < 0;
+const edgeX=(y,g)=> PIV.x+(y-PIV.y)*Math.tan(g.th);                   // x of the plate edge at height y
+// phase lag (rad) of the water at (x,y): the wave arrives there when w t = phase
+function phase(x,y,g){
+  if (g.point) return g.k1*Math.hypot(x-DX, y-YC)/PX;
+  if (x<DX) return Infinity;
+  if (deep(x,y,g)) return g.k1*(x-DX)/PX;
+  return g.phB + g.k2*((x-PIV.x)*g.n2.x+(y-PIV.y)*g.n2.y)/PX;
+}
+function height(x,y,g){ const p=phase(x,y,g); return p>g.w*t ? 0 : Math.sin(g.w*t-p); }
+// crests: w t - phase = pi/2 + 2 pi n  (n = 0 is the first crest the dipper made)
+function crests(g){ const top=g.w*t-Math.PI/2, pmax=g.k1*140+g.k2*70, out=[];
+  for (let n=Math.max(0,Math.ceil((top-pmax)/(2*Math.PI))); top-2*Math.PI*n>=0; n++) out.push({n, p:top-2*Math.PI*n}); return out; }
+function troughs(g){ const top=g.w*t-1.5*Math.PI, out=[]; for (let n=0; top-2*Math.PI*n>=0; n++) out.push(top-2*Math.PI*n); return out; }
+// x along the centre line (the side-view cut) where the phase equals p
+function xAlong(p,g){ const x1=DX+p/g.k1*PX; if (mode!=='depth' || x1<PIV.x) return x1; return PIV.x+((p-g.phB)/g.k2*PX)/g.n2.x; }
+
+// polygons for the deep and shallow parts of the tank
+function clipHalf(poly, fn){ const out=[]; for (let i=0;i<poly.length;i++){ const a=poly[i], b=poly[(i+1)%poly.length], fa=fn(a), fb=fn(b);
+  if (fa<=0) out.push(a); if ((fa<0&&fb>0)||(fa>0&&fb<0)){ const s=fa/(fa-fb); out.push({x:a.x+s*(b.x-a.x), y:a.y+s*(b.y-a.y)}); } } return out; }
+const RECT=[{x:TX,y:TY},{x:TX+TW,y:TY},{x:TX+TW,y:TY+TH},{x:TX,y:TY+TH}];
+function regions(g){ if (mode!=='depth') return {d:RECT, s:null};
+  const fn=p=>g.nb.x*(p.x-PIV.x)+g.nb.y*(p.y-PIV.y); return {d:clipHalf(RECT,fn), s:clipHalf(RECT,p=>-fn(p))}; }
+function path(poly){ ctx.beginPath(); poly.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y)); ctx.closePath(); }
+function hex(c){ c=c.replace('#',''); if (c.length===3) c=c.split('').map(x=>x+x).join(''); const n=parseInt(c,16); return [n>>16&255, n>>8&255, n&255]; }
+
+function pill(text,x,y,align='left',col){ ctx.font='600 13px IBM Plex Sans, sans-serif'; const w=ctx.measureText(text).width+12;
+  const x0= align==='left'?x: align==='right'? x-w : x-w/2;
+  ctx.fillStyle=css('--panel'); ctx.globalAlpha=.9; ctx.beginPath(); ctx.roundRect?ctx.roundRect(x0,y-11,w,21,6):ctx.rect(x0,y-11,w,21); ctx.fill(); ctx.globalAlpha=1;
+  ctx.fillStyle=col||css('--fg'); ctx.textAlign='left'; ctx.textBaseline='middle'; ctx.fillText(text,x0+6,y+.5); ctx.textBaseline='alphabetic'; }
+function arrowHead(x,y,ang,size=9){ ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x-size*Math.cos(ang-.4), y-size*Math.sin(ang-.4)); ctx.lineTo(x-size*Math.cos(ang+.4), y-size*Math.sin(ang+.4)); ctx.closePath(); ctx.fill(); }
+function dimArrow(ax,ay,bx,by,col,text,tx,ty){ ctx.strokeStyle=col; ctx.fillStyle=col; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(ax,ay); ctx.lineTo(bx,by); ctx.stroke();
+  const a=Math.atan2(by-ay,bx-ax); arrowHead(bx,by,a,8); arrowHead(ax,ay,a+Math.PI,8);
+  const px=-Math.sin(a)*6, py=Math.cos(a)*6; ctx.beginPath(); ctx.moveTo(ax-px,ay-py); ctx.lineTo(ax+px,ay+py); ctx.moveTo(bx-px,by-py); ctx.lineTo(bx+px,by+py); ctx.stroke(); ctx.lineWidth=1;
+  if (text) pill(text, tx, ty, 'center', col); }
+
+// a wavelength marker along direction u from O (phase there p0, k rad/cm), starting at a crest at least sMin cm out
+function lamMarker(O,u,p0,k,sMin,g,okFn){ const top=g.w*t-Math.PI/2; const n=Math.floor((top-(p0+k*sMin))/(2*Math.PI)); if (n<1) return null;
+  const pa=top-2*Math.PI*n, sa=(pa-p0)/k, sb=sa+2*Math.PI/k; const A={x:O.x+sa*PX*u.x, y:O.y+sa*PX*u.y}, B={x:O.x+sb*PX*u.x, y:O.y+sb*PX*u.y};
+  if (B.x>TX+TW-8 || B.y<TY+4 || B.y>TY+TH-4 || (okFn && !(okFn(A)&&okFn(B)))) return null; return {A,B}; }
+
+function drawTop(g,C){
+  const R=regions(g);
+  // tank
+  ctx.fillStyle=C.water; ctx.fillRect(TX,TY,TW,TH);
+  if (layer('shade')){ const d=img.data, base=hex(C.water), lift=C.dark?18:30;
+    for (let j=0;j<off.height;j++) for (let i=0;i<off.width;i++){ const x=TX+(i+.5)*CELL, y=TY+(j+.5)*CELL, h=height(x,y,g), sh=deep(x,y,g)?0:lift, o=4*(j*off.width+i);
+      const b=h>0? h*75 : h*50; d[o]=Math.min(255,Math.max(0,base[0]+sh+b)); d[o+1]=Math.min(255,Math.max(0,base[1]+sh+b)); d[o+2]=Math.min(255,Math.max(0,base[2]+sh+b*.8)); d[o+3]=255; }
+    octx.putImageData(img,0,0); ctx.imageSmoothingEnabled=true; ctx.drawImage(off,TX,TY,off.width*CELL,off.height*CELL);
+  } else if (R.s){ ctx.fillStyle='rgba(255,255,255,.16)'; path(R.s); ctx.fill(); }
+  ctx.save(); ctx.beginPath(); ctx.rect(TX,TY,TW,TH); ctx.clip();
+  // glass plate edge
+  if (R.s){ const a={x:edgeX(TY,g),y:TY}, b={x:edgeX(TY+TH,g),y:TY+TH}; ctx.strokeStyle='rgba(255,255,255,.85)'; ctx.lineWidth=2; ctx.setLineDash([8,6]); ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke(); ctx.setLineDash([]); }
+  // wavefronts (crest lines)
+  const cs=crests(g);
+  const strokeCrest=(p)=>{ if (g.point){ ctx.beginPath(); ctx.arc(DX,YC,p/g.k1*PX,0,2*Math.PI); ctx.stroke(); return; }
+    ctx.save(); path(R.d); ctx.clip(); const x=DX+p/g.k1*PX; ctx.beginPath(); ctx.moveTo(x,TY); ctx.lineTo(x,TY+TH); ctx.stroke(); ctx.restore();
+    if (R.s){ ctx.save(); path(R.s); ctx.clip(); const dd=(p-g.phB)/g.k2*PX, Q={x:PIV.x+dd*g.n2.x, y:PIV.y+dd*g.n2.y}, u={x:-g.n2.y, y:g.n2.x};
+      ctx.beginPath(); ctx.moveTo(Q.x-600*u.x,Q.y-600*u.y); ctx.lineTo(Q.x+600*u.x,Q.y+600*u.y); ctx.stroke(); ctx.restore(); } };
+  if (layer('fronts')){ ctx.strokeStyle='rgba(255,255,255,.95)'; ctx.lineWidth=2.5; cs.forEach(c=>{ if (!(tag && c.n===tag.n)) strokeCrest(c.p); }); }
+  if (tag && !tag.done){ const c=cs.find(c=>c.n===tag.n); if (c){ ctx.strokeStyle=C.tag; ctx.lineWidth=4.5; strokeCrest(c.p); } }
+  ctx.lineWidth=1;
+  // dipper
+  const bob=Math.sin(g.w*t);
+  ctx.fillStyle=C.fg;
+  if (g.point){ ctx.beginPath(); ctx.arc(DX,YC,6+1.5*bob,0,2*Math.PI); ctx.fill(); }
+  else { ctx.fillRect(DX-4,TY+8,8,TH-16); }
+  // cut line for the side view
+  if (layer('side')){ ctx.strokeStyle='rgba(255,255,255,.7)'; ctx.setLineDash([3,5]); ctx.beginPath(); ctx.moveTo(DX+8,YC); ctx.lineTo(TX+TW,YC); ctx.stroke(); ctx.setLineDash([]); }
+  ctx.restore();
+  ctx.strokeStyle=C.line; ctx.lineWidth=3; ctx.strokeRect(TX,TY,TW,TH); ctx.lineWidth=1;
+  return cs;
+}
+
+function drawMarkers(g,C){
+  if (!layer('mark')) return;
+  if (g.point){ const u={x:Math.cos(-.6), y:Math.sin(-.6)}; const m=lamMarker({x:DX,y:YC},u,0,g.k1,4,g);
+    if (m) dimArrow(m.A.x,m.A.y,m.B.x,m.B.y,C.mark,'λ = '+g.lam1.toFixed(1)+' cm',(m.A.x+m.B.x)/2-16,(m.A.y+m.B.y)/2-18); return; }
+  const y= mode==='depth' ? TY+TH-30 : TY+48;
+  const m1=lamMarker({x:DX,y},{x:1,y:0},0,g.k1,3,g,p=>deep(p.x,p.y,g)&&p.x<edgeX(y,g)-6);
+  if (m1) dimArrow(m1.A.x,y,m1.B.x,y,C.mark,'λ = '+g.lam1.toFixed(1)+' cm',(m1.A.x+m1.B.x)/2,y-19);
+  if (mode==='depth'){ const R0={x:edgeX(y,g)+14,y}; const p0=phase(R0.x,R0.y,g);
+    const m2=lamMarker(R0,g.n2,p0,g.k2,0,g,p=>!deep(p.x,p.y,g));
+    if (m2) dimArrow(m2.A.x,m2.A.y,m2.B.x,m2.B.y,C.mark,'λ = '+g.lam2.toFixed(1)+' cm',(m2.A.x+m2.B.x)/2,Math.min(m2.A.y,m2.B.y)-19); }
+}
+
+function drawRay(g,C){
+  if (mode!=='depth' || !layer('ray')) return;
+  const H={x:PIV.x-45*Math.tan(g.th), y:YC-45};
+  ctx.save(); ctx.beginPath(); ctx.rect(TX,TY,TW,TH); ctx.clip();
+  // normal
+  ctx.strokeStyle='#ffffff'; ctx.lineWidth=1.5; ctx.setLineDash([6,4]); ctx.beginPath(); ctx.moveTo(H.x-90*g.nb.x,H.y-90*g.nb.y); ctx.lineTo(H.x+90*g.nb.x,H.y+90*g.nb.y); ctx.stroke(); ctx.setLineDash([]);
+  // rays
+  const L=Math.min(220,(H.y-TY-10)/Math.max(1e-6,-g.n2.y)), E={x:H.x+L*g.n2.x, y:H.y+L*g.n2.y};
+  ctx.strokeStyle=C.ray; ctx.fillStyle=C.ray; ctx.lineWidth=3;
+  ctx.beginPath(); ctx.moveTo(DX+30,H.y); ctx.lineTo(H.x,H.y); ctx.lineTo(E.x,E.y); ctx.stroke(); ctx.lineWidth=1;
+  arrowHead((DX+30+H.x)/2+8,H.y,0,12); arrowHead((H.x+E.x)/2+6*g.n2.x,(H.y+E.y)/2+6*g.n2.y,Math.atan2(g.n2.y,g.n2.x),12);
+  // angles
+  if (g.th>0.001){ ctx.strokeStyle=C.ray; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.arc(H.x,H.y,30,Math.PI-g.th,Math.PI); ctx.stroke();
+    ctx.beginPath(); ctx.arc(H.x,H.y,38,-g.th,g.r-g.th); ctx.stroke(); ctx.lineWidth=1; }
+  ctx.restore();
+  const i=Math.round(g.th*180/Math.PI), r=Math.round(g.r*180/Math.PI);
+  if (g.th>0.001){ pill('angle of incidence i = '+i+'°   angle of refraction r = '+r+'°',DX+30,H.y-22,'left',C.fg); pill('normal',H.x-90*g.nb.x+8,H.y-90*g.nb.y+6,'left',C.muted);
+    ctx.fillStyle=C.ray; ctx.font='700 14px IBM Plex Sans, sans-serif'; ctx.textAlign='center'; const ai=Math.PI-g.th/2, ar=g.r/2-g.th;
+    if (g.th>0.2){ ctx.fillText('i',H.x+44*Math.cos(ai),H.y+44*Math.sin(ai)+5); ctx.fillText('r',H.x+52*Math.cos(ar),H.y+52*Math.sin(ar)+5); } }
+  else pill('ray along the normal: i = 0°, r = 0°, no change of direction',DX+30,H.y-22,'left',C.fg);
+}
+
+function drawTopLabels(g,C,cs){
+  ctx.font='600 13px IBM Plex Sans, sans-serif'; ctx.fillStyle=C.fg; ctx.textAlign='right'; ctx.fillText('Top view of the tank (bright lines = crests)',TX+TW,TY-12);
+  if (!layer('labels')) return;
+  ctx.textAlign='left'; ctx.fillStyle=C.muted; ctx.font='13px IBM Plex Sans, sans-serif';
+  ctx.fillText(g.point?'▼ dipper: a ball bobbing up and down':'▼ dipper: a straight bar bobbing up and down',DX-8,TY-12);
+  // name one wavefront
+  const yb=TY+TH-18;
+  if (mode==='waves') for (const c of cs){ let P=null;
+    if (g.point){ const R=c.p/g.k1*PX, a=.75, x=DX+R*Math.cos(a), y=YC+R*Math.sin(a); if (R>90 && y<TY+TH-14 && x<TX+TW-190) P={x,y}; }
+    else { const x=DX+c.p/g.k1*PX; if (x>DX+150 && x<edgeX(yb,g)-150 && x<TX+TW-190) P={x,y:yb}; }
+    if (P){ pill('◀ a wavefront (one crest)',P.x+6,P.y,'left',C.fg); break; } }
+  if (mode==='depth'){ pill('deep water: v = '+V1+' cm/s',DX+14,TY+16,'left',C.fg); pill('glass plate: shallow water, v = '+V2+' cm/s',TX+TW-8,TY+16,'right',C.fg); }
+}
+
+function drawRuler(g,C){
+  if (!layer('ruler')) return;
+  const y=TY+TH+4, h=26; ctx.fillStyle='#f2e3b0'; ctx.fillRect(DX-6,y,TX+TW-DX+4,h); ctx.strokeStyle='#8a7440'; ctx.strokeRect(DX-6,y,TX+TW-DX+4,h);
+  ctx.strokeStyle='#3b3020'; ctx.fillStyle='#3b3020'; ctx.lineWidth=1; ctx.font='500 13px IBM Plex Mono, monospace'; ctx.textAlign='center';
+  for (let cm=0; cm<=100; cm++){ const x=DX+cm*PX+.5, l=cm%10===0?11:cm%5===0?7:4; ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x,y+l); ctx.stroke(); if (cm%10===0) ctx.fillText(cm===100?'100 cm':String(cm), cm===100?x-14:x, y+23); }
+  if (tag && tag.d!=null){ const x=DX+Math.min(100,tag.d)*PX; ctx.strokeStyle=C.tag; ctx.lineWidth=4; ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x,y+h); ctx.stroke(); ctx.lineWidth=1; }
+}
+
+function drawSide(g,C,cs){
+  if (!layer('side')) return;
+  ctx.font='600 13px IBM Plex Sans, sans-serif'; ctx.fillStyle=C.fg; ctx.textAlign='left'; ctx.fillText('Side view along the dotted line (heights exaggerated)',TX,SIDE_TOP-8);
+  const xb = mode==='depth' ? PIV.x : TX+TW+1;
+  // water body
+  ctx.beginPath(); for (let x=TX; x<=TX+TW; x+=2){ const y=SY0-AP*height(x,YC,g); x===TX?ctx.moveTo(x,y):ctx.lineTo(x,y); }
+  ctx.lineTo(TX+TW,FLOOR); ctx.lineTo(TX,FLOOR); ctx.closePath(); ctx.fillStyle=C.water; ctx.globalAlpha=.35; ctx.fill(); ctx.globalAlpha=1;
+  // glass plate
+  if (mode==='depth'){ ctx.fillStyle=C.plate; ctx.fillRect(xb,PLATE,TX+TW-xb,FLOOR-PLATE); ctx.strokeStyle=C.line; ctx.strokeRect(xb,PLATE,TX+TW-xb,FLOOR-PLATE); }
+  // tank walls and floor
+  ctx.strokeStyle=C.muted; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(TX,SIDE_TOP+4); ctx.lineTo(TX,FLOOR); ctx.lineTo(TX+TW,FLOOR); ctx.lineTo(TX+TW,SIDE_TOP+4); ctx.stroke(); ctx.lineWidth=1;
+  // rest level
+  ctx.strokeStyle=C.muted; ctx.setLineDash([4,4]); ctx.beginPath(); ctx.moveTo(TX,SY0); ctx.lineTo(TX+TW,SY0); ctx.stroke(); ctx.setLineDash([]);
+  // surface
+  ctx.strokeStyle=C.surf; ctx.lineWidth=2.5; ctx.beginPath(); for (let x=TX; x<=TX+TW; x+=2){ const y=SY0-AP*height(x,YC,g); x===TX?ctx.moveTo(x,y):ctx.lineTo(x,y); } ctx.stroke(); ctx.lineWidth=1;
+  // dipper
+  const bob=Math.sin(g.w*t); ctx.fillStyle=C.fg; ctx.fillRect(DX-4,SIDE_TOP-2,8,SY0-SIDE_TOP+8-AP*bob);
+  if (g.point){ ctx.beginPath(); ctx.arc(DX,SY0+8-AP*bob,7,0,2*Math.PI); ctx.fill(); }
+  // crest positions along the cut
+  const cx=cs.map(c=>({n:c.n, x:xAlong(c.p,g)})).filter(c=>c.x>DX+2 && c.x<TX+TW-2);
+  if (layer('link')){ ctx.strokeStyle=C.link; ctx.lineWidth=1.2; ctx.setLineDash([4,4]); ctx.beginPath(); cx.forEach(c=>{ ctx.moveTo(c.x,SY0-AP-3); ctx.lineTo(c.x,YC); }); ctx.stroke(); ctx.setLineDash([]); ctx.lineWidth=1;
+    ctx.fillStyle=C.link; cx.forEach(c=>{ ctx.beginPath(); ctx.arc(c.x,YC,3,0,2*Math.PI); ctx.fill(); }); }
+  if (tag && !tag.done){ const c=cx.find(c=>c.n===tag.n); if (c){ ctx.fillStyle=C.tag; ctx.beginPath(); ctx.arc(c.x,SY0-AP,6,0,2*Math.PI); ctx.fill(); } }
+  // cork
+  if (mode==='waves' && layer('cork')){ const h=height(CORKX,YC,g); ctx.fillStyle=C.cork; ctx.beginPath(); ctx.arc(CORKX,SY0-AP*h-6,7,0,2*Math.PI); ctx.fill();
+    ctx.strokeStyle=C.fg; ctx.setLineDash([2,3]); ctx.beginPath(); ctx.moveTo(CORKX,SY0-AP-22); ctx.lineTo(CORKX,SY0+AP+4); ctx.stroke(); ctx.setLineDash([]);
+    if (layer('labels')){ ctx.fillStyle=C.muted; ctx.font='13px IBM Plex Sans, sans-serif'; ctx.textAlign='center'; ctx.fillText('cork: moves up and down only',CORKX,SY0+AP+46); } }
+  if (!layer('labels')) return;
+  ctx.font='13px IBM Plex Sans, sans-serif'; ctx.textAlign='left'; ctx.fillStyle=C.muted;
+  if (mode==='depth'){
+    ctx.fillText('deep water',DX+16,FLOOR-10); ctx.textAlign='right'; ctx.fillText('shallow water',TX+TW-10,PLATE-8);
+    ctx.fillStyle='#ffffff'; ctx.fillText('glass plate',TX+TW-10,FLOOR-13); ctx.textAlign='left';
+    const dc=cx.filter(c=>c.x>DX+40 && c.x<xb-6), sc=cx.filter(c=>c.x>xb+20);
+    const ya=SY0+AP+12;
+    if (dc.length>1){ const a=dc[dc.length-1].x, b=dc[dc.length-2].x; dimArrow(a,ya,b,ya,C.mark,'λ',(a+b)/2,ya+18); }
+    if (sc.length>1){ const a=sc[sc.length-1].x, b=sc[sc.length-2].x; dimArrow(a,ya,b,ya,C.mark,'λ shorter',(a+b)/2,ya+18); }
+    return;
+  }
+  // wave terms (Wavefronts mode)
+  pill('rest level',TX+TW-8,SY0,'right',C.muted);
+  const list=cx.filter(c=>c.x>DX+60 && c.x<TX+TW-70).reverse();       // nearest the dipper first
+  if (list.length<4) return;
+  const c0=list[0].x, c1=list[1].x, c3=list[3].x, ya=SY0+AP+14;
+  dimArrow(c0,ya,c1,ya,C.mark,'λ',(c0+c1)/2,ya+18);
+  ctx.strokeStyle=C.fg; ctx.fillStyle=C.fg; ctx.lineWidth=1.5; ctx.beginPath(); ctx.moveTo(c1,SY0); ctx.lineTo(c1,SY0-AP); ctx.stroke(); ctx.lineWidth=1; arrowHead(c1,SY0-AP,-Math.PI/2,6); arrowHead(c1,SY0,Math.PI/2,6);
+  pill('amplitude',c1,SY0-AP-14,'center',C.fg);
+  ctx.fillStyle=C.fg; ctx.font='600 13px IBM Plex Sans, sans-serif'; ctx.textAlign='center'; ctx.fillText('crest',c3,SY0-AP-8);
+  const tr=troughs(g).map(p=>xAlong(p,g)).filter(x=>x>c3 && x<TX+TW-60).pop(); if (tr && Math.abs(tr-CORKX)>40) ctx.fillText('trough',tr,SY0+AP+18);
+}
+
+function drawCork(g,C){
+  if (mode!=='waves' || !layer('cork')) return;
+  const h=height(CORKX,YC,g); ctx.fillStyle=C.cork; ctx.strokeStyle='#5a1c08'; ctx.beginPath(); ctx.arc(CORKX,YC,7+2*h,0,2*Math.PI); ctx.fill(); ctx.stroke();
+  if (layer('labels')) pill('cork',CORKX+12,YC-16,'left',C.fg);
+}
+
+function readouts(g){
+  $('rf').textContent=g.f.toFixed(1)+' Hz'; $('rT').textContent=(1/g.f).toFixed(2)+' s'; $('rl').textContent=g.lam1.toFixed(1)+' cm'; $('rv').textContent=V1+' cm/s';
+  $('df1').textContent=$('df2').textContent=g.f.toFixed(1)+' Hz'; $('dl1').textContent=g.lam1.toFixed(1)+' cm'; $('dl2').textContent=g.lam2.toFixed(1)+' cm'; $('dv1').textContent=V1+' cm/s'; $('dv2').textContent=V2+' cm/s';
+  if (tag){ const p=g.w*t-Math.PI/2-2*Math.PI*tag.n;
+    if (p<0){ tag.d=null; $('tagOut').innerHTML='Waiting for the next crest to leave the dipper…'; }
+    else { let d=p/g.k1; if (d>=100){ d=100; tag.done=true; } tag.d=d; const tt=d/V1;
+      $('tagOut').innerHTML=(tag.done?'The crest reached the end of the ruler.<br>':'Orange crest: ')+'distance <b>'+d.toFixed(1)+' cm</b> in time <b>'+tt.toFixed(2)+' s</b>'+(running&&!tag.done?'':'<br>Work out distance ÷ time. Compare it with f × λ.'); } }
+}
+
+function notice(g){
+  let s;
+  if (mode==='waves'){
+    s = g.point ? '<b>What to notice.</b> A point dipper makes <b>circular</b> wavefronts that spread out from it. Each bright ring is one crest. The gap between neighbouring rings is still one wavelength λ.'
+      : '<b>What to notice.</b> Each bright line is a <b>wavefront</b>: a line joining points on the same crest. Follow the dashed lines down: each wavefront is a crest in the side view. The gap between neighbouring wavefronts is one wavelength λ.';
+    s += ' Raise the frequency: the wavefronts crowd closer, but they still travel at '+V1+' cm/s, so v = fλ stays the same. The cork only bobs up and down: the wave carries energy, not water.';
+  } else if (g.th<0.001){
+    s = '<b>What to notice.</b> Over the glass plate the water is <b>shallower</b>, so the waves slow down ('+V1+' → '+V2+' cm/s). The dipper still sets the frequency, so f is the same on both sides and the wavelength gets shorter: λ = v ÷ f = '+g.lam2.toFixed(1)+' cm. Now tilt the plate edge.';
+  } else {
+    s = '<b>What to notice.</b> The plate edge is at an angle, so one end of each wavefront reaches the shallow water first and slows down first. The wavefronts swing round and the wave changes direction: this is <b>refraction</b>. The ray (always at right angles to the wavefronts) bends <b>towards the normal</b>: r < i.';
+  }
+  if ($('notice').innerHTML!==s) $('notice').innerHTML=s;
+}
 
 function draw(){
-  const W=cv.width,H=cv.height,s=S(), fg=css('--fg'),muted=css('--muted'),line=css('--line'),water=css('--water'),cork=css('--cork'),mark=css('--mark');
-  ctx.clearRect(0,0,W,H);
-  const lam=V/s.f, lamPx=lam*PX;        // cm, px
-  const tx=$('side').checked?60:150, ty=40, tw=600, th=380;   // tank (centred when the side view is hidden)
-  ctx.fillStyle=water; ctx.globalAlpha=.75; ctx.fillRect(tx,ty,tw,th); ctx.globalAlpha=1; ctx.strokeStyle=line; ctx.lineWidth=3; ctx.strokeRect(tx,ty,tw,th); ctx.lineWidth=1;
-  ctx.save(); ctx.beginPath(); ctx.rect(tx,ty,tw,th); ctx.clip();
-  const travelled = (V*t*PX);            // px the first wavefront has moved
-  ctx.strokeStyle=css('--crest'); ctx.lineWidth=3;
-  const sx=tx+40, sy=ty+th/2;
-  if (src==='point'){
-    for (let r=travelled%lamPx; r<Math.max(tw,th)*1.5; r+=lamPx){ if (r>travelled) break; ctx.globalAlpha=Math.max(.15,1-r/(tw*1.1)); ctx.beginPath(); ctx.arc(sx,sy,r,0,7); ctx.stroke(); }
-    ctx.globalAlpha=1; ctx.fillStyle=fg; ctx.beginPath(); ctx.arc(sx,sy,5,0,7); ctx.fill();
-  } else {
-    for (let x=travelled%lamPx; x<tw; x+=lamPx){ if (x>travelled) break; ctx.globalAlpha=Math.max(.2,1-x/(tw*1.2)); ctx.beginPath(); ctx.moveTo(sx+x,ty); ctx.lineTo(sx+x,ty+th); ctx.stroke(); }
-    ctx.globalAlpha=1; ctx.fillStyle=fg; ctx.fillRect(sx-4,ty+10,8,th-20);
-  }
-  ctx.lineWidth=1; ctx.restore();
-  if (layer('labels')){ ctx.fillStyle=muted; ctx.font='12px IBM Plex Sans, sans-serif'; ctx.textAlign='left'; ctx.fillText(src==='point'?'dipper (point source): circular wavefronts':'bar dipper: straight (plane) wavefronts', tx, ty-10); }
-  // wavelength marker: between two wavefronts along the centre line to the right of the source
-  const corkX = sx+lamPx*3.5;
-  if ($('mark').checked && travelled>lamPx*4.5){ const first = sx + (travelled%lamPx); let a=first; while (a<sx+lamPx*3) a+=lamPx; const b=a+lamPx; const y=sy+70;
-    ctx.strokeStyle=mark; ctx.fillStyle=mark; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(a,y); ctx.lineTo(b,y); ctx.moveTo(a,y-6); ctx.lineTo(a,y+6); ctx.moveTo(b,y-6); ctx.lineTo(b,y+6); ctx.stroke(); ctx.lineWidth=1;
-    ctx.font='600 13px IBM Plex Mono, monospace'; ctx.textAlign='center'; ctx.fillText(`λ = ${lam.toFixed(1)} cm`, (a+b)/2, y+20); }
-  // cork: bobs with the local water height, does not travel
-  const dist = (corkX-sx)/PX, inWave = travelled/PX>=dist;
-  const h = inWave ? Math.sin(2*Math.PI*(dist/lam - s.f*t)) : 0;
-  if ($('cork').checked){ ctx.fillStyle=cork; ctx.beginPath(); ctx.arc(corkX, sy, 7+2*h, 0, 7); ctx.fill(); if (layer('labels')){ ctx.fillStyle=fg; ctx.font='11px IBM Plex Sans, sans-serif'; ctx.textAlign='center'; ctx.fillText('cork', corkX, sy-16); } }
-  // side view
-  if ($('side').checked){ const vx=tx+tw+30, vy=120, vw=W-vx-20, vh=200;
-    ctx.fillStyle=fg; ctx.font='600 13px IBM Plex Sans, sans-serif'; ctx.textAlign='left'; ctx.fillText('side view', vx, vy-50);
-    ctx.fillStyle=muted; ctx.font='11px IBM Plex Sans, sans-serif'; ctx.fillText('water surface along the dashed line', vx, vy-34);
-    ctx.strokeStyle=line; ctx.strokeRect(vx,vy,vw,vh);
-    ctx.strokeStyle=water; ctx.lineWidth=2.5; ctx.beginPath();
-    for (let k=0;k<=vw;k+=2){ const d=(k/vw)*(tw-40)/PX; const hh = travelled/PX>=d ? Math.sin(2*Math.PI*(d/lam - s.f*t)) : 0; const y=vy+vh/2 - hh*22; k?ctx.lineTo(vx+k,y):ctx.moveTo(vx+k,y); } ctx.stroke(); ctx.lineWidth=1;
-    const ck = (dist/((tw-40)/PX))*vw; ctx.fillStyle=cork; ctx.beginPath(); ctx.arc(vx+ck, vy+vh/2-h*22-6, 7, 0, 7); ctx.fill();
-    ctx.strokeStyle=fg; ctx.setLineDash([3,3]); ctx.beginPath(); ctx.moveTo(vx+ck,vy+vh/2-60); ctx.lineTo(vx+ck,vy+vh/2+60); ctx.stroke(); ctx.setLineDash([]);
-    ctx.fillStyle=muted; ctx.textAlign='center'; ctx.fillText('cork: up and down only', vx+ck, vy+vh+16);
-    ctx.strokeStyle=line; ctx.setLineDash([4,4]); ctx.beginPath(); ctx.moveTo(sx,sy); ctx.lineTo(tx+tw,sy); ctx.stroke(); ctx.setLineDash([]);
-  }
-  $('rf').textContent=s.f.toFixed(1)+' Hz'; $('rl').textContent=lam.toFixed(1)+' cm'; $('rv').textContent=V+' cm/s';
+  const g=geom(), dark=matchMedia('(prefers-color-scheme: dark)').matches && document.documentElement.dataset.theme!=='light' || document.documentElement.dataset.theme==='dark';
+  const C={fg:css('--fg'), muted:css('--muted'), line:css('--line'), water:css('--water'), surf:css('--surf'), cork:css('--cork'), mark:css('--mark'), tag:css('--tagc'), plate:css('--plate'), ray:'#ffd84d', link:dark?'#ffd84d':'#b07d00', dark};
+  ctx.clearRect(0,0,cv.width,cv.height);
+  readouts(g);
+  const cs=drawTop(g,C);
+  drawSide(g,C,cs);
+  drawRuler(g,C);
+  drawMarkers(g,C);
+  drawCork(g,C);
+  drawRay(g,C);
+  drawTopLabels(g,C,cs);
+  notice(g);
 }
-let last=performance.now();
-function frame(now){ const dt=Math.min(0.05,(now-last)/1000); last=now; if (running) t+=dt*S().speed; draw(); requestAnimationFrame(frame); }
-$('srcSeg').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; src=b.dataset.v; [...$('srcSeg').children].forEach(x=>x.setAttribute('aria-pressed',x===b)); t=0; });
-$('freq').addEventListener('input',()=>{ $('freqV').textContent=(+$('freq').value).toFixed(1)+' Hz'; });
+function frame(now){ const dt=Math.min(0.05,(now-last)/1000); last=now; if (running) t+=dt*(+$('speed').value); draw(); requestAnimationFrame(frame); }
+
+function seg(id,fn){ $(id).addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; [...$(id).children].forEach(x=>x.setAttribute('aria-pressed',x===b)); fn(b.dataset.v); }); }
+seg('modeSeg',v=>{ mode=v; tag=null;
+  $('wavesCtl').style.display=mode==='waves'?'flex':'none'; $('tagCtl').style.display=mode==='waves'?'flex':'none';
+  $('depthCtl').classList.toggle('hide',mode!=='depth'); $('depthCtl').style.display=mode==='depth'?'flex':'';
+  $('corkRow').style.display=mode==='waves'?'':'none';
+  $('readW').classList.toggle('hide',mode!=='waves'); $('readD').classList.toggle('hide',mode!=='depth'); });
+seg('srcSeg',v=>{ src=v; tag=null; $('tagOut').textContent='Press to follow the next crest that leaves the dipper with a stopwatch and the ruler.'; });
+$('freq').addEventListener('input',()=>{ $('freqV').textContent=(+$('freq').value).toFixed(1)+' Hz'; if (tag){ tag=null; $('tagOut').textContent='Frequency changed: press Time one crest again.'; } });
+$('ang').addEventListener('input',()=>{ $('angV').textContent=$('ang').value+'°'; });
 $('speed').addEventListener('input',()=>$('speedV').textContent=(+$('speed').value).toFixed(1)+'×');
 $('play').addEventListener('click',()=>{ running=!running; $('play').textContent=running?'Pause':'Play'; });
+$('reset').addEventListener('click',()=>{ t=0; tag=null; $('tagOut').textContent='Press to follow the next crest that leaves the dipper with a stopwatch and the ruler.'; });
+$('tag').addEventListener('click',()=>{ const g=geom(); tag={n:Math.max(0,Math.ceil((g.w*t-Math.PI/2)/(2*Math.PI))), d:null, done:false}; if (!running){ running=true; $('play').textContent='Pause'; } });
+window.SIM_MODE=()=>mode;
 requestAnimationFrame(frame);
 })();
 </script>

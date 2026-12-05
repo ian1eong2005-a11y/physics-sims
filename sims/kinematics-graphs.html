@@ -6,11 +6,11 @@
 /* Layout: lab bench. Wide canvas stage on the left, instrument panel on the right; stacks on phones. */
 :root{
   --bg:#eef1f4; --panel:#ffffff; --fg:#1d2430; --muted:#5b6675; --line:#cfd6de;
-  --accent:#1f6feb; --speed:#2a7de1; --dist:#2e9e5b; --area:#7b3fe4; --car:#e4572e;
+  --accent:#1f6feb; --speed:#2a7de1; --dist:#2e9e5b; --area:#7b3fe4; --car:#e4572e; --tape:#f6efd9; --tri:#d97706;
   --display:"Bricolage Grotesque",system-ui,sans-serif; --body:"IBM Plex Sans",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,monospace;
 }
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#141920;--panel:#1d242e;--fg:#e8edf3;--muted:#98a4b3;--line:#303a47;--accent:#5a9cff;--speed:#5aa6ff;--dist:#4cc078;--area:#b08cff;--car:#ff7a50;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#141920;--panel:#1d242e;--fg:#e8edf3;--muted:#98a4b3;--line:#303a47;--accent:#5a9cff;--speed:#5aa6ff;--dist:#4cc078;--area:#b08cff;--car:#ff7a50;color-scheme:dark}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#141920;--panel:#1d242e;--fg:#e8edf3;--muted:#98a4b3;--line:#303a47;--accent:#5a9cff;--speed:#5aa6ff;--dist:#4cc078;--area:#b08cff;--car:#ff7a50;--tape:#3a3627;--tri:#f0a030;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#141920;--panel:#1d242e;--fg:#e8edf3;--muted:#98a4b3;--line:#303a47;--accent:#5a9cff;--speed:#5aa6ff;--dist:#4cc078;--area:#b08cff;--car:#ff7a50;--tape:#3a3627;--tri:#f0a030;color-scheme:dark}
 *{box-sizing:border-box}
 body{background:var(--bg);color:var(--fg);font-family:var(--body);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:16px;line-height:1.45}
 header{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px;margin-bottom:12px}
@@ -40,23 +40,35 @@ select{font:inherit;padding:6px 8px;border-radius:6px;border:1px solid var(--lin
 .read span{display:block;font-family:var(--mono);font-size:1rem;font-variant-numeric:tabular-nums}
 .read small{color:var(--muted);font-size:.72rem;text-transform:uppercase;letter-spacing:.04em}
 .segs{font-size:.85rem;display:flex;flex-direction:column;gap:4px}
-.segs div{display:flex;gap:8px;align-items:baseline;border-left:3px solid var(--speed);padding-left:8px}
+.segs div{display:flex;gap:8px;align-items:baseline;border-left:3px solid var(--line);padding:2px 0 2px 8px;border-radius:2px}
+.segs div.now{border-left-color:var(--speed);background:var(--bg)}
 .segs b{font-family:var(--mono);font-weight:500;white-space:nowrap}
+.score{font-family:var(--mono);font-size:1rem;background:var(--bg);border-radius:8px;padding:8px 10px;text-align:center}
+.tip{font-size:.85rem;color:var(--muted);margin:0}
 </style>
 
 <header>
   <h1>Kinematics Graph Matcher</h1>
-  <span class="lo">5086 · 2c, 2d, 2e–2h · distance–time and speed–time graphs</span>
+  <span class="lo">5086 · 2c–2h · distance–time and speed–time graphs, gradient and area</span>
 </header>
 
 <div class="wrap">
   <div class="stage">
-    <canvas id="c" width="900" height="420" aria-label="Car on a road with speed-time and distance-time graphs"></canvas>
+    <canvas id="c" width="900" height="430" aria-label="Car on a road with motion dots, a speed-time graph and a distance-time graph"></canvas>
     <p class="notice" id="notice"></p>
   </div>
 
   <div class="panel">
     <div class="ctl">
+      <span class="lbl">Mode</span>
+      <div class="seg" id="modeSeg">
+        <button data-v="see" aria-pressed="true">Watch</button>
+        <button data-v="grad" aria-pressed="false">Gradient</button>
+        <button data-v="area" aria-pressed="false">Area</button>
+        <button data-v="match" aria-pressed="false">Match game</button>
+      </div>
+    </div>
+    <div class="ctl" id="motionCtl">
       <label for="motion">Type of motion</label>
       <select id="motion">
         <optgroup label="Set the acceleration">
@@ -69,26 +81,41 @@ select{font:inherit;padding:6px 8px;border-radius:6px;border:1px solid var(--lin
         </optgroup>
         <optgroup label="Journeys">
           <option value="trip">Speed up, cruise, slow down</option>
+          <option value="terminal">Speeds up to a steady top speed (like terminal velocity)</option>
           <option value="custom">Custom (drag the points)</option>
         </optgroup>
       </select>
     </div>
-    <div class="ctl">
+    <div class="ctl" id="seeCtl">
       <label class="check"><input type="checkbox" id="showDT" checked> Show the distance–time graph</label>
-      <label class="check"><input type="checkbox" id="area" checked> Shade area under speed–time graph</label>
-      <label class="check"><input type="checkbox" id="labels" checked> Describe the shape</label>
+      <label class="check" id="areaRow"><input type="checkbox" id="area" checked> Shade area under speed–time graph</label>
+      <label class="check" id="labelsRow"><input type="checkbox" id="labels" checked> Describe the shape</label>
+    </div>
+    <div class="ctl hide" id="matchCtl">
+      <label for="matchKind">Choose from</label>
+      <select id="matchKind">
+        <option value="st">speed–time graphs</option>
+        <option value="dt">distance–time graphs</option>
+      </select>
+      <p class="tip">Watch the car and its motion dots. Then click the graph that matches its motion.</p>
+      <div class="score" id="score">Score 0 / 0</div>
+      <button class="btn" id="next">Next car</button>
+    </div>
+    <div class="ctl">
+      <div class="row"><label for="time">Time (drag to scrub)</label><span class="val" id="timeV">0.0 s</span></div>
+      <input type="range" id="time" min="0" max="20" step="0.1" value="0">
     </div>
     <div class="ctl">
       <div class="row"><label for="speed">Simulation speed</label><span class="val" id="speedV">1×</span></div>
       <input type="range" id="speed" min="0.25" max="3" step="0.25" value="1">
     </div>
-    <div class="read" data-layer="readout">
+    <div class="read" data-layer="readout" id="readBox">
       <div><small>Time</small><span id="rT">0.0 s</span></div>
       <div><small>Speed</small><span id="rV">0.0 m/s</span></div>
       <div><small>Acceleration now</small><span id="rA">0.0 m/s²</span></div>
       <div><small>Distance</small><span id="rD">0 m</span></div>
     </div>
-    <div class="ctl" data-layer="summary">
+    <div class="ctl" data-layer="summary" id="sumBox">
       <span class="lbl">Reading the graphs</span>
       <div class="segs" id="segs"></div>
     </div>
@@ -101,144 +128,305 @@ select{font:inherit;padding:6px 8px;border-radius:6px;border:1px solid var(--lin
 
 <script>
 // Show / hide layers (sims/_shared.js)
+const KM=['see','grad','area'];
 window.SIM_LAYERS=[
-  {id:'stgraph',label:'Speed–time graph',simple:true},
-  {id:'dtgraph',label:'Distance–time graph',simple:true,input:'showDT'},
-  {id:'area',label:'Shaded area under the speed–time graph',input:'area'},
-  {id:'tangent',label:'Dashed tangent (gradient now)'},
-  {id:'labels',label:'Shape descriptions on the graphs',input:'labels'},
-  {id:'text',label:'Captions under the graphs'},
-  {id:'grid',label:'Grid lines on the graphs'},
+  {id:'dots',label:'Motion dots on the tape (one every second)',simple:true},
+  {id:'stgraph',label:'Speed–time graph',modes:KM,simple:true},
+  {id:'dtgraph',label:'Distance–time graph',modes:KM,simple:['see','area'],input:'showDT'},
+  {id:'cursor',label:'Time cursor on both graphs',modes:KM,simple:true},
+  {id:'letters',label:'Letters A, B, C… where the motion changes',modes:KM,simple:true},
+  {id:'area',label:'Shaded area under the speed–time graph',modes:['see'],input:'area'},
+  {id:'tangent',label:'Dashed tangent (gradient now)',modes:['see']},
+  {id:'labels',label:'Shape descriptions on the graphs',modes:['see'],input:'labels'},
+  {id:'gradtri',label:'Gradient triangle on the speed–time graph',modes:['grad'],simple:true},
+  {id:'dtgrad',label:'Gradient triangle on the distance–time graph',modes:['grad']},
+  {id:'shapes',label:'Area split into shapes, with the working',modes:['area'],simple:true},
+  {id:'text',label:'Captions under the graphs',modes:['see']},
+  {id:'grid',label:'Grid lines on the graphs',modes:KM},
   {id:'carread',label:'Numbers above the car (t, speed, distance)'},
   {id:'arrow',label:'Speed arrow on the car'},
-  {id:'ruler',label:'Distance markers on the road'},
-  {id:'readout',label:'Readouts (time, speed, acceleration, distance)'},
-  {id:'summary',label:'"Reading the graphs" panel'},
+  {id:'ruler',label:'Distance markers on the road',simple:true},
+  {id:'readout',label:'Readouts (time, speed, acceleration, distance)',modes:KM,simple:true},
+  {id:'summary',label:'"Reading the graphs" panel',modes:KM,simple:true},
 ];
 (() => {
 const cv=document.getElementById('c'), ctx=cv.getContext('2d');
 const $=id=>document.getElementById(id);
 const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-const TMAX=20, VMAX=20, TS=[0,5,10,15,20], DMAX=400;
-let V=[0,12,12,12,0], t=0, running=false, drag=-1, motion='accel';
+const TMAX=20, VMAX=20, TS=[0,5,10,15,20], DT=0.05, N=Math.round(TMAX/DT);
+let DMAX=200;   // road and distance–time axis: fitted to the journey (100, 200, 300 or 400 m)
+let V=[0,12,12,12,0], t=0, running=false, drag=-1, motion='accel', mode='see';
 
-// Speed as a function of time for each type of motion
+// ---------------------------------------------------------------- motions
+// Straight-line motions are lists of points (so they can be split into shapes); the others are smooth curves.
+const LINES={ rest:[[0,20],[0,0]], uniform:[[0,20],[12,12]], accel:[[0,20],[0,20]], decel:[[0,20],[20,0]] };
 const CURVES={
-  rest: tt=>0,
-  uniform: tt=>12,
-  accel: tt=>VMAX*tt/TMAX,                                            // a = 1 m/s²
   increasing: tt=>VMAX*(tt/TMAX)**2,                                  // gradient grows
-  decreasing: tt=>VMAX*(1-Math.exp(-3*tt/TMAX))/(1-Math.exp(-3)),     // gradient shrinks, levels off
-  decel: tt=>VMAX*(1-tt/TMAX),
+  decreasing: tt=>VMAX*(1-Math.exp(-3*tt/TMAX))/(1-Math.exp(-3)),     // gradient shrinks but the speed is still rising at 20 s
+  terminal:   tt=>16*(1-Math.exp(-tt/2.5)),                           // gradient falls to zero: steady top speed
 };
-const piecewise=tt=>{ const i=Math.min(3,Math.floor(tt/5)); return V[i]+(V[i+1]-V[i])*(tt-TS[i])/5; };
-const speedAt=tt=>{ tt=Math.min(TMAX,Math.max(0,tt)); return CURVES[motion]?CURVES[motion](tt):piecewise(tt); };
-const accelAt=tt=>(speedAt(Math.min(TMAX,tt+0.05))-speedAt(Math.max(0,tt-0.05)))/(Math.min(TMAX,tt+0.05)-Math.max(0,tt-0.05));
-// distance = area under the speed-time graph (fine trapezium rule)
-const distAt=tt=>{ tt=Math.min(TMAX,Math.max(0,tt)); const n=200; let d=0; for (let k=0;k<n;k++){ const a=tt*k/n, b=tt*(k+1)/n; d+=(speedAt(a)+speedAt(b))/2*(b-a); } return d; };
+const ptsOf=m=>m==='custom'?[TS,V]:LINES[m];
+const fnOf=m=>{ if (CURVES[m]) return CURVES[m]; const [ts,vs]=ptsOf(m); return tt=>{ let i=0; while (i<ts.length-2 && tt>ts[i+1]) i++; return vs[i]+(vs[i+1]-vs[i])*(tt-ts[i])/(ts[i+1]-ts[i]); }; };
+const cache={};
+function table(m){ const key=m==='custom'?'custom:'+V.join(','):m; if (cache[key]) return cache[key];
+  const f=fnOf(m), d=[0]; for (let k=1;k<=N;k++) d.push(d[k-1]+(f((k-1)*DT)+f(k*DT))/2*DT); return (cache[key]={f,d}); }
+const clampT=tt=>Math.min(TMAX,Math.max(0,tt));
+const speedOf=(m,tt)=>table(m).f(clampT(tt));
+const distOf=(m,tt)=>{ const d=table(m).d; tt=clampT(tt); const k=Math.min(N-1,Math.floor(tt/DT)), f=tt/DT-k; return d[k]+(d[k+1]-d[k])*f; };
+const speedAt=tt=>speedOf(motion,tt), distAt=tt=>distOf(motion,tt);
+const accelAt=tt=>{ const a=Math.max(0,tt-0.05), b=Math.min(TMAX,tt+0.05); if (!CURVES[motion]){ const g=groupAt(tt); if (g) return (g.v1-g.v0)/(g.t1-g.t0); } return (speedAt(b)-speedAt(a))/(b-a); };
+// straight-line pieces with the same gradient merged: these are the segments A→B, B→C, …
+function groups(){ if (CURVES[motion]) return null; const [ts,vs]=ptsOf(motion); const out=[];
+  for (let i=0;i<ts.length-1;i++){ const g={t0:ts[i],t1:ts[i+1],v0:vs[i],v1:vs[i+1]}; const p=out[out.length-1];
+    if (p && Math.abs((p.v1-p.v0)/(p.t1-p.t0)-(g.v1-g.v0)/(g.t1-g.t0))<1e-9) { p.t1=g.t1; p.v1=g.v1; } else out.push(g); }
+  return out; }
+function groupAt(tt){ const gs=groups(); if (!gs) return null; return gs.find(g=>tt<=g.t1+1e-9) || gs[gs.length-1]; }
+const L='ABCDEFG';
+function kindOf(g){ const a=(g.v1-g.v0)/(g.t1-g.t0); if (Math.abs(a)<1e-9) return g.v0<1e-9?'at rest':'constant speed '+fmt(g.v0)+' m/s'; return (a>0?'uniform acceleration ':'uniform deceleration ')+fmt(Math.abs(a),2)+' m/s²'; }
+const fmt=(x,dp=1)=>{ const s=x.toFixed(dp); return s.replace(/\.0+$/,'').replace(/(\.\d*[1-9])0+$/,'$1'); };
 
-const G1={x:70,y:150,w:400,h:200}, G2={x:520,y:150,w:340,h:200};
-const tx=(g,tt)=>g.x+tt/TMAX*g.w, vy=tt=>G1.y+G1.h-tt/VMAX*G1.h, dy=d=>G2.y+G2.h-Math.min(d,DMAX)/DMAX*G2.h;
+// ---------------------------------------------------------------- layout
+const G1={x:70,y:160,w:400,h:200}, G2={x:540,y:160,w:320,h:200};
+const fitD=()=>{ DMAX=mode==='match'?300:Math.max(100,Math.ceil((distOf(motion,TMAX)-0.5)/100)*100); };  // fixed in the game so the road gives nothing away
+const tx=(g,tt)=>g.x+tt/TMAX*g.w, vy=v=>G1.y+G1.h-v/VMAX*G1.h, dy=d=>G2.y+G2.h-Math.min(d,DMAX)/DMAX*G2.h;
+const roadY=66, rx0=70, rx1=860, xOfD=d=>rx0+Math.min(d,DMAX)/DMAX*(rx1-rx0);
 
 const TEXT={
   rest:['speed–time: flat line along the axis at 0','distance–time: flat line (no distance covered)'],
   uniform:['speed–time: horizontal straight line, gradient 0 so a = 0','distance–time: straight sloping line, constant gradient = speed'],
   accel:['speed–time: straight line sloping up, constant gradient = 1 m/s²','distance–time: curve getting steeper (speed is rising)'],
   increasing:['speed–time: curve getting steeper, so the acceleration itself is increasing','distance–time: curve bending upwards ever more sharply'],
-  decreasing:['speed–time: curve flattening out, acceleration decreasing towards 0 (like a falling object reaching terminal velocity)','distance–time: curve that becomes almost a straight line as the speed settles'],
+  decreasing:['speed–time: curve getting less steep, so the acceleration is decreasing (but the speed still rises)','distance–time: curve getting steeper more and more slowly'],
+  terminal:['speed–time: curve flattening out until it is horizontal: acceleration decreases to zero, then steady top speed','distance–time: curve that becomes a straight line once the speed is steady','like a falling object reaching terminal velocity'],
   decel:['speed–time: straight line sloping down, constant gradient = −1 m/s²','distance–time: curve levelling off as the car slows to a stop'],
 };
+const SHAPE={rest:'gradient 0',uniform:'gradient 0: a = 0',accel:'constant gradient: uniform a',increasing:'gradient increasing',decreasing:'gradient decreasing',terminal:'gradient decreasing to 0',decel:'constant negative gradient'};
+
+// ---------------------------------------------------------------- panel text
+let lastSum='';
 function describe(){
-  const box=$('segs'); box.innerHTML='';
-  if (TEXT[motion]){ TEXT[motion].forEach(s=>{ const el=document.createElement('div'); el.innerHTML=`<span>${s}</span>`; box.appendChild(el); }); return; }
-  for (let i=0;i<4;i++){ const a=(V[i+1]-V[i])/5, d=(V[i]+V[i+1])/2*5;
-    const txt = Math.abs(a)<0.01 ? (V[i]<0.01?'at rest':'uniform speed '+V[i].toFixed(0)+' m/s') : (a>0?'uniform acceleration ':'uniform deceleration ')+Math.abs(a).toFixed(1)+' m/s²';
-    const el=document.createElement('div'); el.innerHTML=`<b>${TS[i]}–${TS[i+1]} s</b><span>${txt}, ${d.toFixed(0)} m</span>`; box.appendChild(el); }
+  const box=$('segs'); let h='';
+  const gs=groups();
+  if (!gs){ h=TEXT[motion].map(s=>`<div><span>${s}</span></div>`).join(''); }
+  else gs.forEach((g,i)=>{ const d=(g.v0+g.v1)/2*(g.t1-g.t0); const now=t>=g.t0-1e-9 && (t<g.t1 || (i===gs.length-1)) ;
+    h+=`<div class="${now?'now':''}"><b>${L[i]}→${L[i+1]}</b><span>${fmt(g.t0)}–${fmt(g.t1)} s: ${kindOf(g)}, ${fmt(d,0)} m</span></div>`; });
+  if (h!==lastSum){ box.innerHTML=h; lastSum=h; }
 }
 function notice(){
-  $('notice').innerHTML = motion==='custom'
-    ? '<b>What to notice.</b> Drag the blue points to design a journey, then press Play. Gradient of speed–time = acceleration; area under it = distance, which is what the distance–time graph plots.'
-    : '<b>What to notice.</b> Hide the distance–time graph, sketch what you think it will look like, then show it to check. A straight speed–time line means uniform acceleration; a curve means the acceleration is changing.';
+  const n={
+    see: motion==='custom'
+      ? '<b>What to notice.</b> Drag the blue points to design a journey, then press Play. Gradient of speed–time = acceleration; area under it = distance, which is what the distance–time graph plots.'
+      : '<b>What to notice.</b> Watch the dots the car leaves on the tape, once every second. Evenly spaced dots: constant speed. Dots spreading out: speeding up. Dots bunching up: slowing down. The cursor on each graph moves with the car.',
+    grad:'<b>What to notice.</b> The orange triangle measures the gradient of the speed–time graph: change in speed ÷ time taken = acceleration. A steeper line means a bigger acceleration; a horizontal line means zero acceleration; a line sloping down means deceleration.',
+    area:'<b>What to notice.</b> As the car moves, the shaded area under the speed–time graph grows. Its value is always the same as the distance on the ruler and on the distance–time graph: area under speed–time = distance travelled.',
+    match:'<b>What to notice.</b> Read the motion from the dots: are they evenly spaced, spreading out, bunching up, or all in one place? Then pick the graph with that shape.',
+  }[mode];
+  if ($('notice').innerHTML!==n) $('notice').innerHTML=n;
 }
 
+// ---------------------------------------------------------------- drawing helpers
+const font=(px,w='400',f='IBM Plex Sans')=>{ ctx.font=`${w} ${px}px ${f}, sans-serif`; };
+const txt=(s,x,y,col,al='left')=>{ ctx.fillStyle=col; ctx.textAlign=al; ctx.fillText(s,x,y); };
 function axes(g,title,ylab,ymax,col){
   const fg=css('--fg'),muted=css('--muted'),line=css('--line');
-  ctx.strokeStyle=line; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(g.x,g.y); ctx.lineTo(g.x,g.y+g.h); ctx.lineTo(g.x+g.w,g.y+g.h); ctx.stroke();
-  if (layer('grid')){ ctx.globalAlpha=.35; for (let k=1;k<=4;k++){ const y=g.y+g.h-k*g.h/4; ctx.beginPath(); ctx.moveTo(g.x,y); ctx.lineTo(g.x+g.w,y); ctx.stroke(); } ctx.globalAlpha=1; }
-  ctx.fillStyle=col; ctx.font='600 13px IBM Plex Sans, sans-serif'; ctx.textAlign='left'; ctx.fillText(title,g.x,g.y-14);
-  ctx.fillStyle=muted; ctx.font='11px IBM Plex Mono, monospace'; ctx.textAlign='center';
-  for (let k=0;k<=4;k++) ctx.fillText(k*5, tx(g,k*5), g.y+g.h+14);
-  ctx.textAlign='right'; for (let k=0;k<=4;k++) ctx.fillText((k*ymax/4).toFixed(0), g.x-6, g.y+g.h-k*g.h/4+4);
-  ctx.font='12px IBM Plex Sans, sans-serif'; ctx.textAlign='center'; ctx.fillStyle=fg; ctx.fillText('time / s', g.x+g.w/2, g.y+g.h+30);
-  ctx.save(); ctx.translate(g.x-40,g.y+g.h/2); ctx.rotate(-Math.PI/2); ctx.fillText(ylab,0,0); ctx.restore();
+  if (layer('grid')){ ctx.strokeStyle=line; ctx.globalAlpha=.5; ctx.beginPath(); for (let k=1;k<=4;k++){ const y=g.y+g.h-k*g.h/4; ctx.moveTo(g.x,y); ctx.lineTo(g.x+g.w,y); } for (let k=1;k<=8;k++){ const x=g.x+k*g.w/8; ctx.moveTo(x,g.y); ctx.lineTo(x,g.y+g.h); } ctx.stroke(); ctx.globalAlpha=1; }
+  ctx.strokeStyle=muted; ctx.lineWidth=1.2; ctx.beginPath(); ctx.moveTo(g.x,g.y-4); ctx.lineTo(g.x,g.y+g.h); ctx.lineTo(g.x+g.w+4,g.y+g.h); ctx.stroke(); ctx.lineWidth=1;
+  font(14,'600'); txt(title,g.x,g.y-14,col);
+  font(13,'500','IBM Plex Mono'); for (let k=0;k<=4;k++) txt(String(k*5), tx(g,k*5), g.y+g.h+16, muted, 'center');
+  for (let k=0;k<=4;k++) txt((k*ymax/4).toFixed(0), g.x-6, g.y+g.h-k*g.h/4+4, muted, 'right');
+  font(13); txt('time / s', g.x+g.w/2, g.y+g.h+32, fg, 'center');
+  ctx.save(); ctx.translate(g.x-42,g.y+g.h/2); ctx.rotate(-Math.PI/2); txt(ylab,0,0,fg,'center'); ctx.restore();
 }
-
 function hiddenBox(g,title,sub){
   ctx.strokeStyle=css('--line'); ctx.lineWidth=1; ctx.setLineDash([6,5]); ctx.strokeRect(g.x,g.y,g.w,g.h); ctx.setLineDash([]);
-  ctx.fillStyle=css('--muted'); ctx.font='600 13px IBM Plex Sans, sans-serif'; ctx.textAlign='center'; ctx.fillText(title, g.x+g.w/2, g.y+g.h/2-8);
-  ctx.font='12px IBM Plex Sans, sans-serif'; ctx.fillText(sub, g.x+g.w/2, g.y+g.h/2+12);
+  font(14,'600'); txt(title, g.x+g.w/2, g.y+g.h/2-8, css('--muted'), 'center');
+  font(13); txt(sub, g.x+g.w/2, g.y+g.h/2+14, css('--muted'), 'center');
 }
-function draw(){
-  const W=cv.width,H=cv.height, fg=css('--fg'),muted=css('--muted'),line=css('--line'),sp=css('--speed'),ds=css('--dist'),ar=css('--area'),car=css('--car');
-  ctx.clearRect(0,0,W,H);
-  const v=speedAt(t), d=distAt(t), a=accelAt(t);
+function arrowHead(x,y,ang,col,s=8){ ctx.fillStyle=col; ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x-s*Math.cos(ang-0.45),y-s*Math.sin(ang-0.45)); ctx.lineTo(x-s*Math.cos(ang+0.45),y-s*Math.sin(ang+0.45)); ctx.fill(); }
+function pill(s,x,y,col,al='center'){ font(13,'600'); const w=ctx.measureText(s).width+12; const x0=al==='center'?x-w/2:al==='right'?x-w:x; ctx.fillStyle=css('--panel'); ctx.globalAlpha=.92; ctx.beginPath(); ctx.roundRect(x0,y-14,w,19,5); ctx.fill(); ctx.globalAlpha=1; txt(s,x0+6,y,col); }
 
-  // road and car
-  const roadY=70, rx0=70, rx1=860;
-  ctx.fillStyle=line; ctx.fillRect(rx0,roadY,rx1-rx0,4);
-  ctx.fillStyle=muted; ctx.font='11px IBM Plex Mono, monospace'; ctx.textAlign='center';
-  if (layer('ruler')) for (let m=0;m<=DMAX;m+=50){ const x=rx0+m/DMAX*(rx1-rx0); ctx.fillRect(x-1,roadY-4,2,12); ctx.fillText(m+' m', x, roadY+26); }
-  const cx=rx0+Math.min(d,DMAX)/DMAX*(rx1-rx0);
-  ctx.fillStyle=car; ctx.beginPath(); ctx.roundRect(cx-22,roadY-26,44,20,5); ctx.fill(); ctx.fillRect(cx-12,roadY-36,24,10);
+// ---------------------------------------------------------------- the road, car and ticker tape
+function drawRoad(hideNumbers){
+  const fg=css('--fg'),muted=css('--muted'),line=css('--line'),car=css('--car');
+  const v=speedAt(t), d=distAt(t);
+  ctx.fillStyle=line; ctx.fillRect(rx0-30,roadY,rx1-rx0+50,4);
+  if (layer('ruler')){ ctx.fillStyle=muted; font(13,'500','IBM Plex Mono'); const step={100:10,200:25,300:50,400:50}[DMAX]; for (let m=0;m<=DMAX;m+=step){ const x=xOfD(m); ctx.fillRect(x-1,roadY,2,9); txt(m+' m', x, roadY+24, muted, 'center'); } }
+  // ticker tape: a dot every 1 s at the car's position
+  if (layer('dots')){ const ty=100; ctx.fillStyle=css('--tape'); ctx.fillRect(rx0-30,ty-8,rx1-rx0+50,16); ctx.strokeStyle=line; ctx.strokeRect(rx0-30,ty-8,rx1-rx0+50,16);
+    for (let k=0;k<=Math.floor(t+1e-9);k++){ const x=xOfD(distAt(k)); ctx.fillStyle=k===Math.floor(t+1e-9)?car:fg; ctx.beginPath(); ctx.arc(x,ty,k===Math.floor(t+1e-9)?4.5:3.5,0,7); ctx.fill(); }
+    font(13); txt('motion dots: one every second', rx1+20, ty+28, muted, 'right'); }
+  const cx=xOfD(d);
+  ctx.fillStyle=car; ctx.beginPath(); ctx.roundRect(cx-22,roadY-24,44,18,5); ctx.fill(); ctx.beginPath(); ctx.roundRect(cx-12,roadY-34,24,12,4); ctx.fill();
+  ctx.fillStyle='#bfe0ff'; ctx.fillRect(cx-8,roadY-31,16,7);
   ctx.fillStyle=fg; for (const wx of [cx-12,cx+12]){ ctx.beginPath(); ctx.arc(wx,roadY-4,5,0,7); ctx.fill(); }
-  if (v>0.05 && layer('arrow')){ ctx.strokeStyle=fg; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(cx+28,roadY-16); ctx.lineTo(cx+28+v*3,roadY-16); ctx.stroke(); ctx.fillStyle=fg; ctx.beginPath(); ctx.moveTo(cx+32+v*3,roadY-16); ctx.lineTo(cx+26+v*3,roadY-21); ctx.lineTo(cx+26+v*3,roadY-11); ctx.fill(); }
-  if (layer('carread')){ ctx.fillStyle=muted; ctx.font='12px IBM Plex Sans, sans-serif'; ctx.textAlign='left'; ctx.fillText(`t = ${t.toFixed(1)} s   speed = ${v.toFixed(1)} m/s   distance = ${d.toFixed(0)} m`, rx0, roadY-44); }
+  if (v>0.05 && layer('arrow') && !hideNumbers){ ctx.strokeStyle=fg; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(cx+28,roadY-16); ctx.lineTo(cx+28+v*3,roadY-16); ctx.stroke(); ctx.lineWidth=1; arrowHead(cx+34+v*3,roadY-16,0,fg); }
+  if (layer('carread')){ font(13); txt(hideNumbers?`t = ${t.toFixed(1)} s`:`t = ${t.toFixed(1)} s     speed = ${v.toFixed(1)} m/s     distance = ${d.toFixed(0)} m`, rx0-30, 18, muted); }
+}
 
-  // speed-time graph (can be hidden so students predict it from the distance–time graph)
-  if (layer('stgraph')){
-  axes(G1,'speed–time graph','speed / m/s',VMAX,sp);
-  if ($('area').checked){ ctx.fillStyle=ar; ctx.globalAlpha=.3; ctx.beginPath(); ctx.moveTo(tx(G1,0),vy(0)); for (let k=0;k<=100;k++){ const tt=t*k/100; ctx.lineTo(tx(G1,tt),vy(speedAt(tt))); } ctx.lineTo(tx(G1,t),vy(0)); ctx.closePath(); ctx.fill(); ctx.globalAlpha=1;
-    if (t>0.5){ ctx.fillStyle=ar; ctx.font='600 12px IBM Plex Mono, monospace'; ctx.textAlign='center'; ctx.fillText('area = '+d.toFixed(0)+' m', tx(G1,t/2), Math.min(vy(0)-8, vy(speedAt(t/2)/2)+4)); } }
-  ctx.strokeStyle=sp; ctx.lineWidth=2.5; ctx.beginPath(); for (let k=0;k<=200;k++){ const tt=TMAX*k/200; k?ctx.lineTo(tx(G1,tt),vy(speedAt(tt))):ctx.moveTo(tx(G1,tt),vy(speedAt(tt))); } ctx.stroke(); ctx.lineWidth=1;
-  if ($('labels').checked && motion==='custom'){ ctx.fillStyle=muted; ctx.font='11px IBM Plex Sans, sans-serif'; ctx.textAlign='center';
-    for (let i=0;i<4;i++){ const g=(V[i+1]-V[i])/5; ctx.fillText(Math.abs(g)<0.01?(V[i]<0.01?'rest':'constant'):`a = ${g.toFixed(1)}`, tx(G1,TS[i]+2.5), vy((V[i]+V[i+1])/2)-10); } }
-  if ($('labels').checked && motion!=='custom'){ ctx.fillStyle=muted; ctx.font='11px IBM Plex Sans, sans-serif'; ctx.textAlign='left'; ctx.fillText({rest:'gradient 0',uniform:'gradient 0: a = 0',accel:'constant gradient: uniform a',increasing:'gradient increasing',decreasing:'gradient decreasing',decel:'constant negative gradient'}[motion], G1.x+10, G1.y+14); }
+// ---------------------------------------------------------------- the speed–time graph
+function curvePath(g,f,t1,scaleY){ ctx.beginPath(); for (let k=0;k<=240;k++){ const tt=t1*k/240, x=tx(g,tt), y=scaleY(f(tt)); k?ctx.lineTo(x,y):ctx.moveTo(x,y); } }
+function shade(t0,t1,col,alpha){ if (t1<=t0) return; ctx.fillStyle=col; ctx.globalAlpha=alpha; ctx.beginPath(); ctx.moveTo(tx(G1,t0),vy(0)); for (let k=0;k<=80;k++){ const tt=t0+(t1-t0)*k/80; ctx.lineTo(tx(G1,tt),vy(speedAt(tt))); } ctx.lineTo(tx(G1,t1),vy(0)); ctx.closePath(); ctx.fill(); ctx.globalAlpha=1; }
+function drawST(){
+  const muted=css('--muted'),sp=css('--speed'),ar=css('--area'),tri=css('--tri'),fg=css('--fg');
+  const v=speedAt(t), a=accelAt(t), gs=groups();
+  axes(G1,'speed–time graph','speed / (m/s)',VMAX,sp);
+  // area: one growing shading (Watch) or split into shapes with the working (Area)
+  if (mode==='see' && $('area').checked){ shade(0,t,ar,.3);
+    if (t>0.5){ font(13,'600','IBM Plex Mono'); pill('area = '+distAt(t).toFixed(0)+' m', tx(G1,t*0.6), vy(0)-10, ar); } }
+  if (mode==='area') drawShapes(gs);
+  ctx.strokeStyle=sp; ctx.lineWidth=2.5; curvePath(G1,speedAt,TMAX,vy); ctx.stroke(); ctx.lineWidth=1;
+  if (mode==='see' && $('labels').checked){ font(13);
+    if (gs) gs.forEach(g=>{ const s=(g.v1-g.v0)/(g.t1-g.t0); const lab=Math.abs(s)<1e-9?(g.v0<1e-9?'rest':'constant'):`a = ${s<0?'−':''}${fmt(Math.abs(s),2)} m/s²`; const xm=tx(G1,(g.t0+g.t1)/2), ym=vy((g.v0+g.v1)/2); if (Math.abs(s)<1e-9) txt(lab, xm, ym-12, muted, 'center'); else txt(lab, xm+(s>0?10:-10), ym+18, muted, s>0?'left':'right'); });
+    else txt(SHAPE[motion], G1.x+10, G1.y+16, muted); }
   if (motion==='custom'){ TS.forEach((tt,i)=>{ ctx.fillStyle=i===drag?css('--accent'):sp; ctx.beginPath(); ctx.arc(tx(G1,tt),vy(V[i]),7,0,7); ctx.fill(); ctx.strokeStyle=css('--panel'); ctx.lineWidth=2; ctx.stroke(); ctx.lineWidth=1; });
-    ctx.fillStyle=muted; ctx.font='11px IBM Plex Sans, sans-serif'; ctx.textAlign='left'; ctx.fillText('drag the points ↑↓', G1.x+G1.w-110, G1.y-14); }
-  // tangent showing the gradient (acceleration) at the current time
-  if (layer('tangent') && t>0 && t<TMAX && Math.abs(a)>0.02){ const dt=2.5, x0=tx(G1,t-dt), x1=tx(G1,t+dt), y0=vy(v-a*dt), y1=vy(v+a*dt); ctx.strokeStyle=css('--car'); ctx.setLineDash([4,3]); ctx.beginPath(); ctx.moveTo(x0,y0); ctx.lineTo(x1,y1); ctx.stroke(); ctx.setLineDash([]); }
-  ctx.fillStyle=sp; ctx.beginPath(); ctx.arc(tx(G1,t),vy(v),5,0,7); ctx.fill();
-  ctx.strokeStyle=sp; ctx.setLineDash([3,3]); ctx.beginPath(); ctx.moveTo(tx(G1,t),vy(v)); ctx.lineTo(tx(G1,t),vy(0)); ctx.stroke(); ctx.setLineDash([]);
-  if (layer('text')){ ctx.fillStyle=muted; ctx.font='12px IBM Plex Sans, sans-serif'; ctx.textAlign='left'; ctx.fillText('gradient = acceleration (dashed tangent);  area = distance', G1.x, G1.y+G1.h+48); }
-  } else hiddenBox(G1,'speed–time graph hidden','predict it from the distance–time graph');
+    font(13); txt('drag the blue points ↑↓', G1.x+G1.w, G1.y-14, muted, 'right'); }
+  if (layer('letters') && gs) gs.forEach((g,i)=>{ letter(tx(G1,g.t0),vy(g.v0),L[i],G1); if (i===gs.length-1) letter(tx(G1,g.t1),vy(g.v1),L[i+1],G1); });
+  if (mode==='see' && layer('tangent') && t>0 && t<TMAX && Math.abs(a)>0.02){ const dt=2.5; ctx.strokeStyle=css('--car'); ctx.setLineDash([4,3]); ctx.beginPath(); ctx.moveTo(tx(G1,t-dt),vy(v-a*dt)); ctx.lineTo(tx(G1,t+dt),vy(v+a*dt)); ctx.stroke(); ctx.setLineDash([]); }
+  if (mode==='grad' && layer('gradtri')) gradTriangle(gs,v,a);
+  if (layer('cursor')){ ctx.strokeStyle=sp; ctx.setLineDash([3,3]); ctx.beginPath(); ctx.moveTo(tx(G1,t),G1.y); ctx.lineTo(tx(G1,t),vy(0)); ctx.stroke(); ctx.setLineDash([]); }
+  ctx.fillStyle=sp; ctx.beginPath(); ctx.arc(tx(G1,t),vy(v),5.5,0,7); ctx.fill(); ctx.strokeStyle=css('--panel'); ctx.lineWidth=1.5; ctx.stroke(); ctx.lineWidth=1;
+  if (layer('text') && mode==='see'){ font(13); txt('gradient = acceleration;  area under the line = distance', G1.x, G1.y+G1.h+56, muted); }
+}
+function letter(x,y,s,g){ font(13,'700'); ctx.fillStyle=css('--fg'); ctx.beginPath(); ctx.arc(x,y,3,0,7); ctx.fill(); const dx=x<g.x+10?14:x>g.x+g.w-10?-14:0; pill(s, x+dx, y<g.y+18?y+24:y-12, css('--fg')); }
 
-  // distance-time graph (can be hidden so students predict it)
-  if ($('showDT').checked){
-    axes(G2,'distance–time graph','distance / m',DMAX,ds);
-    ctx.strokeStyle=ds; ctx.lineWidth=2.5; ctx.beginPath(); for (let k=0;k<=200;k++){ const tt=t*k/200; k?ctx.lineTo(tx(G2,tt),dy(distAt(tt))):ctx.moveTo(tx(G2,tt),dy(distAt(tt))); } ctx.stroke();
-    ctx.globalAlpha=.25; ctx.beginPath(); for (let k=0;k<=200;k++){ const tt=TMAX*k/200; k?ctx.lineTo(tx(G2,tt),dy(distAt(tt))):ctx.moveTo(tx(G2,tt),dy(distAt(tt))); } ctx.stroke(); ctx.globalAlpha=1; ctx.lineWidth=1;
-    ctx.fillStyle=ds; ctx.beginPath(); ctx.arc(tx(G2,t),dy(d),5,0,7); ctx.fill();
-    if ($('labels').checked && motion==='custom'){ ctx.fillStyle=muted; ctx.font='11px IBM Plex Sans, sans-serif'; ctx.textAlign='center';
-      for (let i=0;i<4;i++){ const g=(V[i+1]-V[i])/5; ctx.fillText(Math.abs(g)<0.01?(V[i]<0.01?'flat':'straight'):(g>0?'curving up':'levelling off'), tx(G2,TS[i]+2.5), dy((distAt(TS[i])+distAt(TS[i+1]))/2)-12); } }
-    if (layer('text')){ ctx.fillStyle=muted; ctx.font='12px IBM Plex Sans, sans-serif'; ctx.textAlign='left'; ctx.fillText('gradient of distance–time = speed', G2.x, G2.y+G2.h+48); }
-  } else {
-    hiddenBox(G2,'distance–time graph hidden','sketch your prediction, then tick "Show" to check');
+// gradient triangle: on a straight segment use the whole segment; on a curve use the tangent over 4 s
+function gradTriangle(gs,v,a){
+  const tri=css('--tri'), fg=css('--fg');
+  let p0,p1;
+  if (gs){ const g=groupAt(t); p0=[g.t0,g.v0]; p1=[g.t1,g.v1]; }
+  else { const s=Math.min(TMAX-4,Math.max(0,t-2)); p0=[s,v+a*(s-t)]; p1=[s+4,v+a*(s+4-t)];
+    ctx.save(); ctx.beginPath(); ctx.rect(G1.x,G1.y-10,G1.w,G1.h+10); ctx.clip(); ctx.strokeStyle=tri; ctx.lineWidth=2; ctx.setLineDash([5,3]); ctx.beginPath(); ctx.moveTo(tx(G1,p0[0]-1),vy(p0[1]-a)); ctx.lineTo(tx(G1,p1[0]+1),vy(p1[1]+a)); ctx.stroke(); ctx.setLineDash([]); ctx.restore(); ctx.lineWidth=1; }
+  const dT=p1[0]-p0[0], dV=p1[1]-p0[1];
+  const X0=tx(G1,p0[0]), X1=tx(G1,p1[0]), Y0=vy(p0[1]), Y1=vy(p1[1]);
+  let work;
+  if (Math.abs(dV)<0.05){ ctx.strokeStyle=tri; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(X0,Y0); ctx.lineTo(X1,Y1); ctx.stroke(); ctx.lineWidth=1;
+    work=`gradient = 0 ÷ ${fmt(dT)} = 0, so acceleration = 0 (${p0[1]<0.05?'at rest':'constant speed'})`; }
+  else {
+    ctx.save(); ctx.beginPath(); ctx.rect(G1.x,G1.y-10,G1.w,G1.h+10); ctx.clip();
+    ctx.fillStyle=tri; ctx.globalAlpha=.15; ctx.beginPath(); ctx.moveTo(X0,Y0); ctx.lineTo(X1,Y0); ctx.lineTo(X1,Y1); ctx.closePath(); ctx.fill(); ctx.globalAlpha=1;
+    ctx.strokeStyle=tri; ctx.lineWidth=2.5; ctx.beginPath(); ctx.moveTo(X0,Y0); ctx.lineTo(X1,Y0); ctx.lineTo(X1,Y1); ctx.stroke(); ctx.lineWidth=1; ctx.restore();
+    pill(`time = ${fmt(dT)} s`, X1-6, dV>0?Y0-8:Y0+20, tri, 'right');
+    const yl=Math.max(G1.y+12,Math.min(vy(0)-6,(Y0+Y1)/2+(dV>0?-4:14))), edge=X1>G1.x+G1.w-70; pill(`${dV>0?'+':'−'}${fmt(Math.abs(dV))} m/s`, edge?X1-8:X1+8, yl, tri, edge?'right':'left');
+    work=`gradient = ${dV<0?'−':''}${fmt(Math.abs(dV))} ÷ ${fmt(dT)} = ${dV<0?'−':''}${fmt(Math.abs(dV)/dT,2)} m/s²  = acceleration${dV<0?' (negative: deceleration)':''}`; }
+  font(13,'600'); txt(work, G1.x, G1.y+G1.h+56, tri);
+}
+
+// area split into shapes: rectangles, triangles, trapezia (or one curved region, found by counting squares)
+function drawShapes(gs){
+  const ar=css('--area'), fg=css('--fg'), muted=css('--muted');
+  if (!gs){ shade(0,t,ar,.3); if (layer('shapes')){ font(13,'600'); txt(`curved line: area found by counting squares ≈ ${distAt(t).toFixed(0)} m`, G1.x, G1.y+G1.h+56, ar); } return; }
+  const parts=[];
+  gs.forEach((g,i)=>{ if (t<=g.t0) return; const t1=Math.min(t,g.t1), v1=g.v0+(g.v1-g.v0)*(t1-g.t0)/(g.t1-g.t0), dT=t1-g.t0, d=(g.v0+v1)/2*dT;
+    shade(g.t0,t1,ar,i%2?.38:.22); parts.push(d);
+    if (!layer('shapes') || dT<1.2) return;
+    let l1,l2; const T=fmt(dT);
+    if (g.v0<1e-9 && v1<1e-9){ l1='0 m'; }
+    else if (Math.abs(v1-g.v0)<1e-9){ l1=`${T} × ${fmt(g.v0)}`; }
+    else if (g.v0<1e-9 || v1<1e-9){ l1=`½ × ${T} × ${fmt(Math.max(g.v0,v1))}`; }
+    else { l1=`½ × (${fmt(g.v0)} + ${fmt(v1)}) × ${T}`; }
+    l2=`= ${fmt(d,0)} m`; if (t<g.t1 && dT<3){ l1=`${fmt(d,0)} m`; l2=''; }
+    const xc=tx(G1,(g.t0+t1)/2), top=vy(Math.min(g.v0,v1)), h=vy(0)-top;
+    font(13,'600','IBM Plex Mono'); const w=Math.max(ctx.measureText(l1).width, ctx.measureText(l2).width);
+    let y = h>44 && w<tx(G1,t1)-tx(G1,g.t0)+30 ? vy(0)-h/2-4 : vy(Math.max(g.v0,v1))-30;
+    if (l1==='0 m'){ y=vy(0)-8; l2=''; }
+    const xl=Math.min(G1.x+G1.w-w/2-6, Math.max(G1.x+w/2+6, xc));
+    pill(l1, xl, y, ar); if (l2) pill(l2, xl, y+18, ar); });
+  const total=parts.reduce((s,x)=>s+x,0);
+  if (layer('shapes')){ font(13,'600'); txt(parts.length>1?`area so far = ${parts.map(p=>fmt(p,0)).join(' + ')} = ${fmt(total,0)} m = distance travelled`:`area so far = ${fmt(total,0)} m = distance travelled`, G1.x, G1.y+G1.h+56, ar); }
+}
+
+// ---------------------------------------------------------------- the distance–time graph
+function drawDT(){
+  const ds=css('--dist'),muted=css('--muted'),tri=css('--tri');
+  const d=distAt(t), v=speedAt(t), gs=groups();
+  axes(G2,'distance–time graph','distance / m',DMAX,ds);
+  ctx.strokeStyle=ds; ctx.lineWidth=2.5; ctx.globalAlpha=.22; curvePath(G2,distAt,TMAX,dy); ctx.stroke(); ctx.globalAlpha=1; curvePath(G2,distAt,t,dy); ctx.stroke(); ctx.lineWidth=1;
+  if (mode==='see' && $('labels').checked){ font(13);
+    if (gs) gs.forEach(g=>{ const s=(g.v1-g.v0); const w=Math.abs(s)<1e-9?(g.v0<1e-9?'flat':'straight'):(s>0?'curving up':'levelling off'); const xm=tx(G2,(g.t0+g.t1)/2), ym=dy(distAt((g.t0+g.t1)/2)); if (s>1e-9) txt(w, xm+12, ym+16, muted, 'left'); else txt(w, xm+(s<0?10:-24), s<0?ym+24:ym-14, muted, 'center'); }); }
+  if (layer('letters') && gs) gs.forEach((g,i)=>{ letter(tx(G2,g.t0),dy(distAt(g.t0)),L[i],G2); if (i===gs.length-1) letter(tx(G2,g.t1),dy(distAt(g.t1)),L[i+1],G2); });
+  if (mode==='grad' && layer('dtgrad')){ const s=Math.min(TMAX-4,Math.max(0,t-2)), p0=[s,d+v*(s-t)], p1=[s+4,d+v*(s+4-t)];
+    const X0=tx(G2,p0[0]),X1=tx(G2,p1[0]),Y0=dy(p0[1]),Y1=dy(p1[1]);
+    ctx.save(); ctx.beginPath(); ctx.rect(G2.x,G2.y-10,G2.w,G2.h+10); ctx.clip(); ctx.strokeStyle=tri; ctx.lineWidth=2; ctx.setLineDash([5,3]); ctx.beginPath(); ctx.moveTo(tx(G2,p0[0]-1),dy(p0[1]-v)); ctx.lineTo(tx(G2,p1[0]+1),dy(p1[1]+v)); ctx.stroke(); ctx.setLineDash([]);
+    if (v>0.05){ ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(X0,Y0); ctx.lineTo(X1,Y0); ctx.lineTo(X1,Y1); ctx.stroke(); } ctx.restore(); ctx.lineWidth=1;
+    font(13,'600'); txt(v>0.05?`gradient = ${fmt(v*4,0)} ÷ 4 = ${fmt(v)} m/s = speed`:'gradient = 0: at rest', G2.x, G2.y+G2.h+56, tri); }
+  if (layer('cursor')){ ctx.strokeStyle=ds; ctx.setLineDash([3,3]); ctx.beginPath(); ctx.moveTo(tx(G2,t),G2.y); ctx.lineTo(tx(G2,t),dy(0)); ctx.moveTo(G2.x,dy(d)); ctx.lineTo(tx(G2,t),dy(d)); ctx.stroke(); ctx.setLineDash([]); }
+  ctx.fillStyle=ds; ctx.beginPath(); ctx.arc(tx(G2,t),dy(d),5.5,0,7); ctx.fill(); ctx.strokeStyle=css('--panel'); ctx.lineWidth=1.5; ctx.stroke(); ctx.lineWidth=1;
+  if (mode==='area' && layer('shapes')) pill(`${d.toFixed(0)} m`, tx(G2,t)+(t>14?-8:8), dy(d)-10, ds, t>14?'right':'left');
+  if (layer('text') && mode==='see'){ font(13); txt('gradient of distance–time = speed', G2.x, G2.y+G2.h+56, muted); }
+}
+
+// ---------------------------------------------------------------- Match game
+const POOLS={st:['rest','uniform','accel','increasing','decreasing','decel'], dt:['rest','uniform','accel','decel']};
+let mq=null, mAns=-1, score=0, tries=0, lastM='';
+function newMatch(){ const kind=$('matchKind').value, pool=POOLS[kind];
+  let m; do { m=pool[Math.floor(Math.random()*pool.length)]; } while (m===lastM); lastM=m;
+  const others=pool.filter(x=>x!==m).sort(()=>Math.random()-0.5).slice(0,3), opts=[m,...others].sort(()=>Math.random()-0.5);
+  mq={m,opts,kind}; mAns=-1; motion=m; t=0; running=true; $('play').textContent='Pause'; }
+const CARD={y:160,h:236,w:196,gap:12,x0:40};
+function cardRect(i){ return [CARD.x0+i*(CARD.w+CARD.gap), CARD.y, CARD.w, CARD.h]; }
+function drawMatch(){
+  const fg=css('--fg'), muted=css('--muted'), line=css('--line'), ok='#2e9e5b', bad='#d62828';
+  const kind=mq.kind, col=css(kind==='st'?'--speed':'--dist');
+  font(14,'600'); txt(`Which ${kind==='st'?'speed–time':'distance–time'} graph matches the car?`, CARD.x0, CARD.y-16, fg);
+  mq.opts.forEach((m,i)=>{ const [x,y,w,h]=cardRect(i);
+    let border=line, lw=1.5; if (mAns>=0){ if (m===mq.m){ border=ok; lw=3; } else if (i===mAns){ border=bad; lw=3; } }
+    ctx.fillStyle=css('--panel'); ctx.beginPath(); ctx.roundRect(x,y,w,h,10); ctx.fill(); ctx.strokeStyle=border; ctx.lineWidth=lw; ctx.stroke(); ctx.lineWidth=1;
+    font(15,'700'); txt('ABCD'[i], x+12, y+24, fg);
+    const g={x:x+34,y:y+34,w:w-50,h:130};
+    ctx.strokeStyle=muted; ctx.beginPath(); ctx.moveTo(g.x,g.y); ctx.lineTo(g.x,g.y+g.h); ctx.lineTo(g.x+g.w,g.y+g.h); ctx.stroke();
+    font(13); txt('time', g.x+g.w/2, g.y+g.h+18, muted, 'center'); ctx.save(); ctx.translate(g.x-10,g.y+g.h/2); ctx.rotate(-Math.PI/2); txt(kind==='st'?'speed':'distance',0,0,muted,'center'); ctx.restore();
+    ctx.strokeStyle=col; ctx.lineWidth=2.5; ctx.beginPath();
+    for (let k=0;k<=100;k++){ const tt=TMAX*k/100, val=kind==='st'?speedOf(m,tt)/VMAX:distOf(m,tt)/300, X=g.x+tt/TMAX*g.w, Y=g.y+g.h-Math.min(1,val)*g.h*0.92; k?ctx.lineTo(X,Y):ctx.moveTo(X,Y); } ctx.stroke(); ctx.lineWidth=1;
+    if (mAns>=0 && m===mq.m){ font(13,'600'); txt(i===mAns?'Correct!':'This one', x+w/2, y+h-14, ok, 'center'); }
+    else if (mAns===i){ font(13,'600'); txt('Not this one', x+w/2, y+h-14, bad, 'center'); }
+  });
+  { font(13); const desc={rest:'The car is at rest: all the dots are in one place.',uniform:'Uniform speed: the dots are evenly spaced.',accel:'Uniform acceleration: the gaps between the dots grow by the same amount each second.',increasing:'Increasing acceleration: the gaps grow by more and more each second.',decreasing:'Decreasing acceleration: the gaps still grow, but by less each second.',decel:'Uniform deceleration: the gaps shrink by the same amount each second.'}[mq.m];
+    txt(mAns>=0?desc:'Tip: press Restart to watch again, or drag the Time slider.', CARD.x0, CARD.y+CARD.h+24, mAns>=0?fg:muted); }
+}
+
+// ---------------------------------------------------------------- main loop
+function draw(){
+  fitD(); ctx.clearRect(0,0,cv.width,cv.height);
+  const v=speedAt(t), d=distAt(t), a=accelAt(t);
+  drawRoad(mode==='match' && mAns<0);
+  if (mode==='match') drawMatch();
+  else {
+    if (layer('stgraph')) drawST(); else hiddenBox(G1,'speed–time graph hidden','predict it from the distance–time graph');
+    if ($('showDT').checked) drawDT(); else hiddenBox(G2,'distance–time graph hidden','sketch your prediction, then tick "Show" to check');
   }
   $('rT').textContent=t.toFixed(1)+' s'; $('rV').textContent=v.toFixed(1)+' m/s'; $('rA').textContent=(a>=0?'+':'')+a.toFixed(2)+' m/s²'; $('rD').textContent=d.toFixed(0)+' m';
+  if (document.activeElement!==$('time')) $('time').value=t.toFixed(1); $('timeV').textContent=t.toFixed(1)+' s';
+  describe(); notice();
 }
-
 let last=performance.now();
 function frame(now){ const dt=Math.min(0.05,(now-last)/1000); last=now; if (running){ t+=dt*(+$('speed').value); if (t>=TMAX){ t=TMAX; running=false; $('play').textContent='Play'; } } draw(); requestAnimationFrame(frame); }
 
-const pos=e=>{ const r=cv.getBoundingClientRect(); return [(e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height]; };
-cv.addEventListener('pointerdown',e=>{ if (motion!=='custom' || !layer('stgraph')) return; const [x,y]=pos(e); let best=-1,bd=18; TS.forEach((tt,i)=>{ const dd=Math.hypot(x-tx(G1,tt),y-vy(V[i])); if (dd<bd){bd=dd;best=i;} }); if (best>=0){ drag=best; cv.setPointerCapture(e.pointerId); } });
-cv.addEventListener('pointermove',e=>{ if (drag<0) return; const [,y]=pos(e); V[drag]=Math.round(Math.min(VMAX,Math.max(0,(G1.y+G1.h-y)/G1.h*VMAX))); describe(); });
+// ---------------------------------------------------------------- input
+const ptr=e=>{ const r=cv.getBoundingClientRect(); return [(e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height]; };
+cv.addEventListener('pointerdown',e=>{ const [x,y]=ptr(e);
+  if (mode==='match'){ if (mAns>=0) return; for (let i=0;i<4;i++){ const [cx,cy,w,h]=cardRect(i); if (x>=cx&&x<=cx+w&&y>=cy&&y<=cy+h){ mAns=i; tries++; if (mq.opts[i]===mq.m) score++; $('score').textContent=`Score ${score} / ${tries}`; } } return; }
+  if (motion==='custom' && layer('stgraph')){ let best=-1,bd=18; TS.forEach((tt,i)=>{ const dd=Math.hypot(x-tx(G1,tt),y-vy(V[i])); if (dd<bd){bd=dd;best=i;} }); if (best>=0){ drag=best; cv.setPointerCapture(e.pointerId); return; } }
+  // click on a graph to move the time cursor there
+  for (const g of [G1,G2]) if (x>=g.x-4&&x<=g.x+g.w+4&&y>=g.y&&y<=g.y+g.h){ t=clampT((x-g.x)/g.w*TMAX); running=false; $('play').textContent='Play'; }
+});
+cv.addEventListener('pointermove',e=>{ if (drag<0) return; const [,y]=ptr(e); V[drag]=Math.round(Math.min(VMAX,Math.max(0,(G1.y+G1.h-y)/G1.h*VMAX))); });
 cv.addEventListener('pointerup',()=>{ drag=-1; }); cv.addEventListener('pointercancel',()=>{ drag=-1; });
 
-$('motion').addEventListener('change',()=>{ motion=$('motion').value; if (motion==='trip'){ V=[0,12,12,12,0]; motion='custom'; $('motion').value='custom'; } t=0; running=false; $('play').textContent='Play'; describe(); notice(); });
+function setMotion(){ motion=$('motion').value; if (motion==='trip'){ V=[0,12,12,12,0]; motion='custom'; $('motion').value='custom'; } t=0; running=false; $('play').textContent='Play'; }
+$('motion').addEventListener('change',setMotion);
+const seg=(id,fn)=>$(id).addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; [...$(id).children].forEach(x=>x.setAttribute('aria-pressed',x===b)); fn(b.dataset.v); });
+seg('modeSeg',v=>{ const was=mode; mode=v;
+  $('motionCtl').classList.toggle('hide',mode==='match'); $('matchCtl').classList.toggle('hide',mode!=='match');
+  $('seeCtl').classList.toggle('hide',mode==='match'); $('areaRow').classList.toggle('hide',mode!=='see'); $('labelsRow').classList.toggle('hide',mode!=='see');
+  $('readBox').classList.toggle('hide',mode==='match'); $('sumBox').classList.toggle('hide',mode==='match');
+  if (mode==='match') newMatch(); else if (was==='match'){ setMotion(); }
+});
+$('matchKind').addEventListener('change',newMatch);
+$('next').addEventListener('click',newMatch);
+$('time').addEventListener('input',()=>{ t=+$('time').value; running=false; $('play').textContent='Play'; });
 $('speed').addEventListener('input',()=>$('speedV').textContent=(+$('speed').value).toFixed(2).replace(/\.?0+$/,'')+'×');
 $('play').addEventListener('click',()=>{ if (t>=TMAX) t=0; running=!running; $('play').textContent=running?'Pause':'Play'; });
-$('reset').addEventListener('click',()=>{ t=0; running=false; $('play').textContent='Play'; });
-describe(); notice(); requestAnimationFrame(frame);
+$('reset').addEventListener('click',()=>{ t=0; running=mode==='match'; $('play').textContent=running?'Pause':'Play'; });
+requestAnimationFrame(frame);
 })();
 </script>

@@ -1,0 +1,475 @@
+<title>Effects of Current and Power</title>
+<meta charset="utf-8">
+
+<header>
+  <h1>Effects of Current and Power</h1>
+  <span class="lo">2021 LSS · Ch 13 · heating, magnetic and chemical effects; power and the cost of electricity (* = G3)</span>
+</header>
+
+<div class="wrap">
+  <div class="stage">
+    <canvas id="c" width="900" height="540" aria-label="The heating, magnetic and chemical effects of an electric current, and the power and energy used by household appliances"></canvas>
+    <p class="notice" id="notice"></p>
+  </div>
+  <div class="panel">
+    <div class="ctl">
+      <span class="lbl">Mode</span>
+      <div class="seg" id="modeSeg">
+        <button data-v="heat" aria-pressed="true">Heating effect</button>
+        <button data-v="magnet" aria-pressed="false">Magnetic effect</button>
+        <button data-v="chem" aria-pressed="false">Chemical effect</button>
+        <button data-v="power" aria-pressed="false">Power and cost</button>
+      </div>
+    </div>
+
+    <!-- heating -->
+    <div id="heatCtl" style="display:flex;flex-direction:column;gap:14px">
+      <div class="ctl">
+        <div class="row"><label for="hI">Current (set by the power supply)</label><span class="val" id="hIV">2.0 A</span></div>
+        <input type="range" id="hI" min="0" max="5" step="0.5" value="2">
+      </div>
+      <div class="ctl">
+        <span class="lbl">Thin wire made of</span>
+        <div class="seg" id="matSeg"><button data-v="ni" aria-pressed="true">nichrome</button><button data-v="cu" aria-pressed="false">copper</button></div>
+      </div>
+      <div class="ctl">
+        <label class="check"><input type="checkbox" id="fuseOn"> Put a 3 A fuse in the circuit</label>
+      </div>
+      <div class="buttons"><button class="btn" id="fuseNew">Replace the fuse</button></div>
+      <div class="read" data-layer="readout">
+        <div><small>Current</small><span id="rhI">–</span></div>
+        <div><small>Wire temperature</small><span id="rhT">–</span></div>
+        <div><small>Fuse</small><span id="rhF">–</span></div>
+        <div><small>Wire</small><span id="rhG">–</span></div>
+      </div>
+    </div>
+
+    <!-- magnetic -->
+    <div id="magCtl" class="hide" style="flex-direction:column;gap:14px">
+      <div class="ctl"><label class="check"><input type="checkbox" id="mSw" checked> Switch closed (current on)</label></div>
+      <div class="ctl">
+        <span class="lbl">Turns of wire in the coil</span>
+        <div class="seg three" id="turnSeg"><button data-v="10" aria-pressed="false">10</button><button data-v="20" aria-pressed="true">20</button><button data-v="40" aria-pressed="false">40</button></div>
+      </div>
+      <div class="ctl">
+        <span class="lbl">Number of cells (more cells, more current)</span>
+        <div class="seg three" id="mCellSeg"><button data-v="1" aria-pressed="false">1</button><button data-v="2" aria-pressed="true">2</button><button data-v="3" aria-pressed="false">3</button></div>
+      </div>
+      <div class="ctl">
+        <label class="check"><input type="checkbox" id="core" checked> Iron nail inside the coil (iron core)</label>
+        <span class="lbl">Current direction</span>
+        <div class="seg" id="dirSeg"><button data-v="1" aria-pressed="true">forward</button><button data-v="-1" aria-pressed="false">reversed</button></div>
+      </div>
+      <div class="read" data-layer="readout">
+        <div><small>Current</small><span id="rmI">–</span></div>
+        <div><small>Paper clips held</small><span id="rmN">–</span></div>
+        <div><small>Compass needle</small><span id="rmC">–</span></div>
+        <div><small>Electromagnet</small><span id="rmE">–</span></div>
+      </div>
+    </div>
+
+    <!-- chemical -->
+    <div id="chemCtl" class="hide" style="flex-direction:column;gap:14px">
+      <div class="ctl">
+        <span class="lbl">Set-up</span>
+        <div class="seg" id="setSeg"><button data-v="plate" aria-pressed="true">copper plating a spoon</button><button data-v="gas" aria-pressed="false">bubbles of gas</button></div>
+      </div>
+      <div class="ctl"><label class="check"><input type="checkbox" id="cSw" checked> Switch closed (current on)</label></div>
+      <div class="ctl">
+        <span class="lbl">Number of cells (more cells, more current)</span>
+        <div class="seg" id="cCellSeg"><button data-v="1" aria-pressed="false">1</button><button data-v="2" aria-pressed="true">2</button></div>
+      </div>
+      <div class="buttons"><button class="btn" id="cReset">Start again</button></div>
+      <div class="read" data-layer="readout">
+        <div><small>Current</small><span id="rcI">–</span></div>
+        <div><small id="rcLbl">Copper coating</small><span id="rcC">–</span></div>
+      </div>
+    </div>
+
+    <!-- power -->
+    <div id="powCtl" class="hide" style="flex-direction:column;gap:14px">
+      <div class="ctl">
+        <label for="app">Appliance (or tap a card)</label>
+        <select id="app"></select>
+        <label class="check"><input type="checkbox" id="appOn"> In use</label>
+      </div>
+      <div class="ctl">
+        <div class="row"><label for="hrs">Hours used per day</label><span class="val" id="hrsV">–</span></div>
+        <input type="range" id="hrs" min="0" max="24" step="0.5" value="1">
+      </div>
+      <div class="ctl">
+        <label class="check"><input type="checkbox" id="showCost"> (G3) Show the cost</label>
+        <div id="priceRow" class="hide" style="display:flex;flex-direction:column;gap:6px">
+          <div class="row"><label for="price">Price per kWh</label><span class="val" id="priceV">30 ¢</span></div>
+          <input type="range" id="price" min="20" max="40" step="1" value="30">
+        </div>
+      </div>
+      <div class="buttons"><button class="btn" id="allOff">Switch everything off</button></div>
+      <div class="read" data-layer="readout">
+        <div><small>Power of all in use</small><span id="rpP">–</span></div>
+        <div><small>Energy per day</small><span id="rpE">–</span></div>
+        <div><small>(G3) Cost per day</small><span id="rpC">–</span></div>
+        <div><small>(G3) Cost per 30 days</small><span id="rpM">–</span></div>
+      </div>
+      <div class="fb" data-layer="tips"><b>Save electricity:</b> switch off at the wall socket (no standby); use a fan, or set the air-con at 25 °C; choose LED lamps; choose appliances with more ticks on the energy label; keep the fridge door shut.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+// Show / hide layers (sims/_shared.js)
+window.SIM_LAYERS=[
+  {id:'charges',label:'Moving charges (yellow dots)',modes:['heat','magnet','chem'],simple:true},
+  {id:'labels',label:'Labels',modes:['heat','magnet','chem']},
+  {id:'uses',label:'Uses (cards)',modes:['heat','magnet','chem']},
+  {id:'facts',label:'Fact box',modes:['heat','chem']},
+  {id:'compass',label:'Compass under the wire',modes:['magnet'],simple:true},
+  {id:'particles',label:'Copper particles moving in the solution',modes:['chem'],simple:true},
+  {id:'readout',label:'Readout boxes',modes:['heat','magnet','chem','power']},
+  {id:'joules',label:'Joule counter and electricity meter',modes:['power'],simple:true},
+  {id:'compare',label:'LED and filament lamp comparison',modes:['power']},
+  {id:'tips',label:'Tips to save electricity',modes:['power']},
+];
+(() => {
+const cv=document.getElementById('c'), ctx=cv.getContext('2d');
+const $=id=>document.getElementById(id);
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const SANS='IBM Plex Sans, sans-serif', MONO='IBM Plex Mono, monospace', EMO='"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",system-ui,sans-serif';
+const F=(px,w)=>{ ctx.font=(w||'600')+' '+px+'px '+SANS; }, FM=(px,w)=>{ ctx.font=(w||'600')+' '+px+'px '+MONO; };
+const SPEED=70;
+let mode='heat', last=performance.now(), t=0, DT=0;
+const flow={};
+const H={I:2, mat:'ni', fuse:false, Tw:30, Tf:30, blown:false};
+const M={sw:true, turns:20, cells:2, core:true, dir:1, clips:[], ang:0};
+const C={set:'plate', sw:true, cells:2, coat:0, parts:[], bubbles:[]};
+const APPS=[
+  {k:'ac',name:'Air-con',full:'Air-conditioner',emo:'❄️',W:1000,h:8,on:true},
+  {k:'fr',name:'Fridge',full:'Refrigerator',emo:'🧊',W:150,h:24,on:true},
+  {k:'ke',name:'Kettle',full:'Electric kettle',emo:'☕',W:2000,h:0.5,on:true},
+  {k:'tv',name:'TV',full:'Television',emo:'📺',W:100,h:3,on:true},
+  {k:'fa',name:'Fan',full:'Electric fan',emo:'🌀',W:50,h:6,on:false},
+  {k:'rc',name:'Rice cooker',full:'Rice cooker',emo:'🍚',W:700,h:1,on:false},
+  {k:'wh',name:'Water heater',full:'Water heater',emo:'🚿',W:3000,h:0.5,on:false},
+  {k:'ch',name:'Charger',full:'Phone charger',emo:'📱',W:10,h:3,on:false},
+  {k:'wm',name:'Washer',full:'Washing machine',emo:'🧺',W:500,h:1,on:false},
+];
+const P={sel:2, cost:false, price:30, joules:0, disc:0};
+let cards=[];
+
+// ---------------------------------------------------------------- shared drawing helpers
+function rr(x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+function wrap(text,x,y,maxW,lh){ const words=text.split(' '); let line='', yy=y; for (const w of words){ const tst=line?line+' '+w:w; if (ctx.measureText(tst).width>maxW && line){ ctx.fillText(line,x,yy); line=w; yy+=lh; } else line=tst; } if (line) ctx.fillText(line,x,yy); return yy; }
+function emoji(e,x,y,px){ ctx.font=px+'px '+EMO; ctx.textAlign='center'; ctx.fillText(e,x,y); }
+// a cable along a polyline, with charges moving at a speed set by the current
+function cable(pts,I,key,col){
+  ctx.lineCap='round'; ctx.lineJoin='round';
+  ctx.beginPath(); pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));
+  ctx.strokeStyle=col?col[0]:'#7d1f1a'; ctx.lineWidth=9; ctx.stroke(); ctx.strokeStyle=col?col[1]:'#d9534f'; ctx.lineWidth=6; ctx.stroke();
+  flow[key]=(flow[key]||0)+DT*SPEED*I;
+  if (layer('charges')) dotsAlong(pts,flow[key]);
+}
+function dotsAlong(pts,off,r){
+  const seg=[]; let len=0; for (let i=1;i<pts.length;i++){ const l=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]); seg.push(l); len+=l; }
+  if (len<1) return; const n=Math.max(1,Math.round(len/24));
+  ctx.fillStyle='#ffd23f'; ctx.strokeStyle='#5a4300'; ctx.lineWidth=1;
+  for (let k=0;k<n;k++){ let d=(((k*len/n+off)%len)+len)%len, i=0; while (i<seg.length-1 && d>seg[i]){ d-=seg[i]; i++; }
+    const a=pts[i], b=pts[i+1], f=seg[i]?d/seg[i]:0; ctx.beginPath(); ctx.arc(a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,r||3.2,0,7); ctx.fill(); ctx.stroke(); }
+}
+function battery(x,y,n,flip){ const w=n*60;
+  ctx.fillStyle='#2d3138'; rr(x-w/2-9,y-17,w+18,34,6); ctx.fill();
+  for (let i=0;i<n;i++){ const cx=x-w/2+i*60+3;
+    const g=ctx.createLinearGradient(0,y-12,0,y+12); g.addColorStop(0,'#5b6270'); g.addColorStop(0.45,'#22262c'); g.addColorStop(1,'#15181c');
+    ctx.fillStyle=g; rr(cx,y-12,48,24,4); ctx.fill();
+    const g2=ctx.createLinearGradient(0,y-12,0,y+12); g2.addColorStop(0,'#f0b27a'); g2.addColorStop(0.5,'#c87533'); g2.addColorStop(1,'#8a4b1c');
+    ctx.fillStyle=g2; ctx.fillRect(flip?cx:cx+34,y-12,14,24);
+    ctx.fillStyle='#fff'; F(13,'700'); ctx.textAlign='center'; ctx.fillText('1.5 V',flip?cx+31:cx+17,y+4.5); }
+  ctx.fillStyle=css('--fg'); F(14,'700'); ctx.textAlign='center'; ctx.fillText('+',flip?x-w/2-2:x+w/2+2,y-22); ctx.fillText('−',flip?x+w/2+2:x-w/2-2,y-22);
+}
+function knifeSwitch(x,y,closed){
+  ctx.fillStyle='#c69c6d'; rr(x-34,y-12,68,24,4); ctx.fill(); ctx.strokeStyle='#8a6438'; ctx.lineWidth=1.5; ctx.stroke();
+  ctx.fillStyle='#b8902f'; for (const dx of [-24,24]){ ctx.beginPath(); ctx.arc(x+dx,y,5,0,7); ctx.fill(); }
+  const a=closed?0:-0.62, ex=x-24+48*Math.cos(a), ey=y+48*Math.sin(a);
+  ctx.strokeStyle='#8f99a3'; ctx.lineWidth=6; ctx.lineCap='round'; ctx.beginPath(); ctx.moveTo(x-24,y); ctx.lineTo(ex,ey); ctx.stroke();
+  ctx.fillStyle='#c0392b'; ctx.beginPath(); ctx.arc(ex+(closed?0:3),ey-(closed?6:4),5,0,7); ctx.fill();
+}
+function glow(x,y,b,r0){ if (b<=0.02) return; const rad=r0+34*b, g=ctx.createRadialGradient(x,y,r0*0.4,x,y,rad); g.addColorStop(0,`rgba(255,214,90,${Math.min(0.95,0.25+0.55*b)})`); g.addColorStop(1,'rgba(255,190,40,0)'); ctx.fillStyle=g; ctx.beginPath(); ctx.arc(x,y,rad,0,7); ctx.fill(); }
+function lamp(x,y,b){
+  ctx.fillStyle='#474c55'; rr(x-22,y-6,44,14,3); ctx.fill();
+  ctx.fillStyle='#c9ced4'; ctx.fillRect(x-7,y-10,14,6);
+  const cy=y-23; glow(x,cy,b,15);
+  ctx.fillStyle=b>0.02?`rgba(255,246,200,${0.7+0.3*Math.min(1,b)})`:'rgba(225,232,238,.85)';
+  ctx.strokeStyle='#8a929c'; ctx.lineWidth=1.5; ctx.beginPath(); ctx.arc(x,cy,15,0,7); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle=b>0.02?'#ff9d00':'#777'; ctx.lineWidth=1.6; ctx.beginPath(); ctx.moveTo(x-5,y-10); ctx.lineTo(x-5,cy+2); ctx.moveTo(x+5,y-10); ctx.lineTo(x+5,cy+2);
+  ctx.moveTo(x-5,cy+2); for (let i=1;i<=5;i++) ctx.lineTo(x-5+i*2,cy+(i%2?-3:2)); ctx.stroke();
+}
+function meter(x,y,txt,unit){
+  ctx.fillStyle='#f6f6f1'; rr(x-36,y-21,72,42,6); ctx.fill(); ctx.strokeStyle='#d0402a'; ctx.lineWidth=2.5; ctx.stroke();
+  ctx.fillStyle='#c4d4a8'; rr(x-30,y-17,60,20,3); ctx.fill();
+  ctx.fillStyle='#1d2a12'; FM(14,'600'); ctx.textAlign='center'; ctx.fillText(txt,x,y-1.5);
+  ctx.fillStyle='#d0402a'; F(13,'700'); ctx.fillText(unit,x,y+16);
+}
+function useCards(title,list,x0,y0,w,rowH){
+  const fg=css('--fg'), muted=css('--muted'), bg=css('--bg');
+  ctx.fillStyle=fg; F(15,'700'); ctx.textAlign='left'; ctx.fillText(title,x0,y0-10);
+  list.forEach((u,i)=>{ const y=y0+i*rowH; ctx.fillStyle=bg; rr(x0,y,w,rowH-8,8); ctx.fill();
+    ctx.fillStyle=fg; if (u.draw) u.draw(x0+28,y+(rowH-8)/2); else emoji(u.e,x0+28,y+(rowH-8)/2+10,26);
+    ctx.textAlign='left'; ctx.fillStyle=fg; F(14,'700'); ctx.fillText(u.n,x0+58,y+20);
+    ctx.fillStyle=muted; F(13,'400'); wrap(u.d,x0+58,y+38,w-66,16); });
+}
+function ironIcon(x,y){ ctx.fillStyle='#5b6675'; ctx.beginPath(); ctx.moveTo(x-16,y+8); ctx.lineTo(x+16,y+8); ctx.quadraticCurveTo(x+12,y-6,x-4,y-6); ctx.lineTo(x-16,y-6); ctx.closePath(); ctx.fill(); ctx.strokeStyle='#5b6675'; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(x-12,y-6); ctx.quadraticCurveTo(x-8,y-16,x+4,y-12); ctx.stroke(); ctx.fillStyle='#e4572e'; ctx.fillRect(x-14,y+5,28,3); }
+function fuseIcon(x,y){ ctx.fillStyle='rgba(200,225,240,.8)'; rr(x-18,y-6,36,12,3); ctx.fill(); ctx.fillStyle='#b9bec6'; ctx.fillRect(x-20,y-7,7,14); ctx.fillRect(x+13,y-7,7,14); ctx.strokeStyle='#6b6f75'; ctx.lineWidth=1.2; ctx.beginPath(); ctx.moveTo(x-13,y); ctx.lineTo(x+13,y); ctx.stroke(); }
+
+// ---------------------------------------------------------------- HEATING
+function heatCol(T){ // colour of a hot wire
+  if (T<420) { const f=Math.max(0,(T-60)/360); return `rgb(${Math.round(138+40*f)},${Math.round(143-60*f)},${Math.round(150-90*f)})`; }
+  if (T<650) return '#a8261c'; if (T<850) return '#e2401f'; if (T<1050) return '#ff8a1c'; return '#ffd84a';
+}
+function drawHeat(){
+  const W=cv.width, fg=css('--fg'), muted=css('--muted'), hot=css('--hot');
+  const I=H.blown?0:H.I, Tt=H.mat==='ni'?30+45*I*I:30+1.5*I*I;
+  H.Tw+=(Tt-H.Tw)*Math.min(1,DT/1.2);
+  if (H.fuse && !H.blown){ const Tf=30+66*I*I; H.Tf+=(Tf-H.Tf)*Math.min(1,DT/0.8); if (H.Tf>700){ H.blown=true; } } else if (!H.fuse) H.Tf=30;
+  // circuit: + (170,400) up, right along the bottom through the fuse and ammeter, up the right, along the thin wire, down to −
+  const pathA=[[170,392],[170,350],[560,350],[560,170],[520,170]], pathB=[[220,170],[80,170],[80,392]];
+  cable(pathA,I,'hA'); cable(pathB,I,'hB');
+  // thin test wire
+  const wc=H.mat==='ni'?heatCol(H.Tw):'#c87533';
+  if (H.Tw>480){ const a=Math.min(0.8,(H.Tw-480)/700); ctx.strokeStyle=`rgba(255,150,40,${a})`; ctx.lineWidth=14; ctx.lineCap='round'; ctx.beginPath(); ctx.moveTo(220,170); ctx.lineTo(520,170); ctx.stroke(); }
+  ctx.strokeStyle=wc; ctx.lineWidth=H.mat==='ni'?3:5; ctx.beginPath(); ctx.moveTo(220,170); ctx.lineTo(520,170); ctx.stroke();
+  flow.hW=(flow.hW||0)+DT*SPEED*I; if (layer('charges')) dotsAlong([[520,170],[220,170]],flow.hW,2.6);
+  // heat shimmer
+  if (H.Tw>120){ const a=Math.min(0.7,(H.Tw-120)/600); ctx.strokeStyle=`rgba(228,87,46,${a})`; ctx.lineWidth=2;
+    for (let k=0;k<6;k++){ const x=245+k*50, ph=t*3+k; ctx.beginPath(); for (let j=0;j<=20;j++){ const yy=160-j*3; const xx=x+Math.sin(ph+j*0.5)*4; j?ctx.lineTo(xx,yy):ctx.moveTo(xx,yy); } ctx.stroke(); } }
+  // clamp posts
+  for (const x of [220,520]){ ctx.fillStyle='#3a3f47'; rr(x-12,160,24,90,4); ctx.fill(); ctx.fillStyle='#b8902f'; ctx.beginPath(); ctx.arc(x,170,5,0,7); ctx.fill(); }
+  ctx.fillStyle='#8a6a3a'; ctx.fillRect(190,250,360,10);
+  // thermometer readout
+  const tc=H.Tw>480&&H.mat==='ni'?hot:fg;
+  ctx.fillStyle=tc; F(16,'700'); ctx.textAlign='center'; ctx.fillText('Wire temperature: '+Math.round(H.Tw)+' °C',370,58);
+  if (layer('labels')){ ctx.fillStyle=muted; F(13,'600'); ctx.fillText(H.mat==='ni'?'thin nichrome wire':'thin copper wire',370,235);
+    ctx.fillText(H.Tw<120?'cool':H.Tw<480?'hot, but not glowing yet':H.Tw<850?'glowing red hot':'glowing orange-yellow hot',370,80); }
+  // fuse
+  if (H.fuse){ const fx=330, fy=350; ctx.fillStyle='rgba(205,228,242,.95)'; rr(fx-34,fy-11,68,22,5); ctx.fill(); ctx.strokeStyle='#8fb3c9'; ctx.lineWidth=1.5; ctx.stroke();
+    ctx.fillStyle='#b9bec6'; ctx.fillRect(fx-38,fy-13,12,26); ctx.fillRect(fx+26,fy-13,12,26);
+    if (!H.blown){ if (H.Tf>420){ ctx.strokeStyle=`rgba(255,150,40,${Math.min(0.8,(H.Tf-420)/300)})`; ctx.lineWidth=8; ctx.beginPath(); ctx.moveTo(fx-26,fy); ctx.lineTo(fx+26,fy); ctx.stroke(); }
+      ctx.strokeStyle=H.Tf>420?heatCol(H.Tf+150):'#6b6f75'; ctx.lineWidth=1.8; ctx.beginPath(); ctx.moveTo(fx-26,fy); ctx.lineTo(fx+26,fy); ctx.stroke(); }
+    else { ctx.strokeStyle='#6b6f75'; ctx.lineWidth=1.8; ctx.beginPath(); ctx.moveTo(fx-26,fy); ctx.lineTo(fx-9,fy+2); ctx.moveTo(fx+26,fy); ctx.lineTo(fx+10,fy+3); ctx.stroke(); ctx.fillStyle='#55595f'; ctx.beginPath(); ctx.arc(fx-8,fy+3,2.6,0,7); ctx.arc(fx+9,fy+4,2.6,0,7); ctx.fill(); }
+    ctx.textAlign='center'; F(13,'700'); ctx.fillStyle=H.blown?hot:muted; ctx.fillText(H.blown?'fuse blown: the wire melted!':'3 A fuse',fx,fy+30); }
+  meter(450,350,I.toFixed(2),'A');
+  if (layer('labels')){ ctx.fillStyle=muted; F(13,'600'); ctx.textAlign='center'; ctx.fillText('ammeter',450,392); }
+  // power supply
+  ctx.fillStyle='#3d4652'; rr(40,392,170,92,8); ctx.fill();
+  ctx.fillStyle='#fff'; F(14,'700'); ctx.textAlign='center'; ctx.fillText('power supply',125,416);
+  ctx.fillStyle='#22262c'; ctx.beginPath(); ctx.arc(125,452,18,0,7); ctx.fill(); ctx.strokeStyle='#cfd3d8'; ctx.lineWidth=3; const ka=-2.4+4.8*H.I/5; ctx.beginPath(); ctx.moveTo(125,452); ctx.lineTo(125+14*Math.cos(ka-Math.PI/2),452+14*Math.sin(ka-Math.PI/2)); ctx.stroke();
+  ctx.fillStyle='#cfd3d8'; F(13,'600'); ctx.fillText('current',125,480);
+  ctx.fillStyle='#111'; ctx.beginPath(); ctx.arc(80,392,7,0,7); ctx.fill(); ctx.fillStyle='#c0392b'; ctx.beginPath(); ctx.arc(170,392,7,0,7); ctx.fill();
+  ctx.fillStyle='#fff'; F(13,'700'); ctx.fillText('−',62,412); ctx.fillText('+',188,412);
+  // uses and facts
+  if (layer('uses')) useCards('Uses of the heating effect',[
+    {e:'☕',n:'Electric kettle',d:'A heating element heats the water.'},
+    {e:'🍞',n:'Toaster',d:'Glowing hot wires brown the bread.'},
+    {draw:ironIcon,n:'Iron',d:'A hot metal plate presses clothes.'},
+    {e:'💨',n:'Hair dryer',d:'A hot coil heats the air blown by a fan.'},
+    {draw:fuseIcon,n:'Fuse',d:'Its thin wire melts if the current is too large.'}],600,60,288,72);
+  if (layer('facts')){ ctx.fillStyle=css('--bg'); rr(600,428,288,100,8); ctx.fill(); ctx.fillStyle=fg; F(13,'400'); ctx.textAlign='left';
+    wrap('Heating elements are made of nichrome: high resistance and a high melting point. Connecting wires are made of copper: low resistance, so they stay cool.',612,450,266,17); }
+  $('rhI').textContent=I.toFixed(1)+' A'; $('rhT').textContent=Math.round(H.Tw)+' °C'; $('rhF').textContent=!H.fuse?'none':H.blown?'blown':'OK';
+  $('rhG').textContent=H.mat==='cu'?'copper':H.Tw<480?'nichrome':'glowing';
+}
+
+// ---------------------------------------------------------------- MAGNETIC
+for (let i=0;i<18;i++){ const px=232+((i*37)%130), py=400-((i*7)%3)*5; M.clips.push({px,py,x:px,y:py,vy:0,rot:((i*53)%60-30)/57}); }
+function clipShape(x,y,rot){ ctx.save(); ctx.translate(x,y); ctx.rotate(rot); ctx.strokeStyle='#8f99a3'; ctx.lineWidth=2; rr(-4,-9,8,18,4); ctx.stroke(); ctx.beginPath(); ctx.moveTo(-1.5,-5); ctx.lineTo(-1.5,6); ctx.stroke(); ctx.restore(); }
+function drawMagnet(){
+  const W=cv.width, fg=css('--fg'), muted=css('--muted'), hot=css('--hot'), cold=css('--cold');
+  const I=M.sw?0.5*M.cells:0, held=I>0?Math.min(15,Math.round(M.turns*I/(M.core?4:24))):0;
+  const bx=490, bw=M.cells*60, plusX=M.dir>0?bx+bw/2+9:bx-bw/2-9, minusX=M.dir>0?bx-bw/2-9:bx+bw/2+9;
+  // bench, stand
+  ctx.fillStyle='#b98a52'; ctx.fillRect(20,410,560,10);
+  ctx.fillStyle='#4a4f57'; ctx.fillRect(105,395,90,15); ctx.fillRect(146,70,8,326); ctx.fillRect(150,86,150,8);
+  // circuit: (forward) + → right → up the compass wire → left along the top → switch → down to the coil → coil → down → battery −
+  const right=[[bx+bw/2+9,392],[820,392],[820,60],[400,60],[400,120],[316,120]], left=[[316,260],[370,260],[370,392],[bx-bw/2-9,392]];
+  // the current flows from the + terminal: forward = along "right" then "left"; reversed = the other way round
+  const a=M.dir>0?right:left.slice().reverse(), b=M.dir>0?left:right.slice().reverse();
+  cable(M.dir>0?a:b,I,'mA'); cable(M.dir>0?b:a,I,'mB');
+  battery(bx,392,M.cells,M.dir<0);
+  knifeSwitch(560,60,M.sw);
+  // nail (core) or empty tube
+  if (M.core){ const g=ctx.createLinearGradient(292,0,308,0); g.addColorStop(0,'#6f767e'); g.addColorStop(0.5,'#c3c8ce'); g.addColorStop(1,'#5d636a');
+    ctx.fillStyle=g; ctx.fillRect(293,100,14,180); ctx.beginPath(); ctx.moveTo(293,280); ctx.lineTo(307,280); ctx.lineTo(300,296); ctx.closePath(); ctx.fill(); ctx.fillStyle='#7d848c'; ctx.fillRect(285,92,30,9); }
+  else { ctx.strokeStyle='#c9b48a'; ctx.lineWidth=2; ctx.strokeRect(292,100,16,180); ctx.fillStyle='#4a4f57'; ctx.fillRect(285,92,30,9); }
+  // coil
+  const nd=M.turns/2, cc='#c87533';
+  for (let i=0;i<nd;i++){ const y=124+(i+0.5)*132/nd; ctx.strokeStyle=cc; ctx.globalAlpha=0.45; ctx.lineWidth=2.5; ctx.beginPath(); ctx.ellipse(300,y,17,5,0,Math.PI,2*Math.PI); ctx.stroke(); ctx.globalAlpha=1; ctx.lineWidth=3; ctx.beginPath(); ctx.ellipse(300,y,17,5,0,0,Math.PI); ctx.stroke(); }
+  // poles
+  if (I>0 && layer('labels')){ F(16,'700'); ctx.textAlign='center'; ctx.fillStyle=M.dir>0?hot:cold; ctx.fillText(M.dir>0?'N':'S',300,318); ctx.fillStyle=M.dir>0?cold:hot; ctx.fillText(M.dir>0?'S':'N',272,108); }
+  // clips
+  for (let i=0;i<M.clips.length;i++){ const c=M.clips[i];
+    if (i<held){ const r=Math.floor(i/4), col=i%4, tx=300+(col-1.5)*13+(r%2?4:-4), ty=(M.core?306:290)+r*20; c.x+=(tx-c.x)*Math.min(1,DT*9); c.y+=(ty-c.y)*Math.min(1,DT*9); c.vy=0; c.rot+=(0-c.rot)*Math.min(1,DT*6); }
+    else { c.x+=(c.px-c.x)*Math.min(1,DT*2); if (c.y<c.py){ c.vy+=1400*DT; c.y=Math.min(c.py,c.y+c.vy*DT); } else { c.y=c.py; c.vy=0; } }
+    clipShape(c.x,c.y,c.rot); }
+  if (layer('labels')){ ctx.fillStyle=muted; F(13,'600'); ctx.textAlign='left';
+    ctx.textAlign='right'; ctx.fillText(M.core?'iron nail':'no core',274,150); ctx.fillText(M.core?'(the core)':'(empty tube)',274,167); ctx.fillText('coil: '+M.turns+' turns',274,214);
+    ctx.textAlign='center'; ctx.fillText('paper clips',300,438); ctx.fillText('switch',560,92); ctx.fillText('battery ('+(M.cells*1.5).toFixed(1)+' V)',bx,438); }
+  // compass under the wire
+  if (layer('compass')){ const cx=820, cy=230, R=48;
+    const target=I>0?M.dir*Math.atan(I*1.6):0; // the wire runs UNDER the compass; current northwards turns the needle east (right) M.ang+=(target-M.ang)*Math.min(1,DT*4);
+    ctx.globalAlpha=0.88; ctx.fillStyle=css('--panel'); ctx.beginPath(); ctx.arc(cx,cy,R,0,7); ctx.fill(); ctx.globalAlpha=1; ctx.strokeStyle=css('--line'); ctx.lineWidth=2; ctx.stroke();
+    ctx.fillStyle=muted; F(13,'700'); ctx.textAlign='center'; ctx.fillText('N',cx,cy-R+16);
+    ctx.save(); ctx.translate(cx,cy); ctx.rotate(M.ang); ctx.fillStyle='#e4572e'; ctx.beginPath(); ctx.moveTo(0,-R+20); ctx.lineTo(-6,0); ctx.lineTo(6,0); ctx.fill(); ctx.fillStyle='#8f99a3'; ctx.beginPath(); ctx.moveTo(0,R-20); ctx.lineTo(-6,0); ctx.lineTo(6,0); ctx.fill(); ctx.restore();
+    ctx.fillStyle=fg; F(14,'700'); ctx.textAlign='left'; ctx.fillText('Compass on top',615,190); ctx.fillText('of the wire',615,208);
+    ctx.fillStyle=muted; F(13,'400'); ctx.fillText('(seen from above)',615,226);
+    ctx.fillStyle=I>0?hot:muted; F(13,'600'); wrap(I>0?'Current on: the needle turns '+(M.dir>0?'right':'left')+'.':'No current: the needle points north.',615,252,140,17);
+    if (I>0){ ctx.fillStyle=fg; ctx.beginPath(); const ay=M.dir>0?150:310; ctx.moveTo(cx,ay+(M.dir>0?-10:10)); ctx.lineTo(cx-7,ay+(M.dir>0?4:-4)); ctx.lineTo(cx+7,ay+(M.dir>0?4:-4)); ctx.fill(); ctx.fillStyle=muted; F(13,'600'); ctx.textAlign='left'; ctx.fillText('current',cx+12,ay+4); } }
+  // uses
+  if (layer('uses')){ const fgc=fg, bg=css('--bg'); const list=[['🔔','Electric bell','pulls the hammer to hit the gong'],['🏗️','Scrapyard crane','lifts iron scrap; switch off to drop it'],['🔒','Magnetic door lock','holds the door shut while switched on'],['🌀','Electric fan','the magnetic effect turns its motor']];
+    list.forEach(([e,n,d],i)=>{ const x=20+i*218, y=448; ctx.fillStyle=bg; rr(x,y,208,84,8); ctx.fill();
+      ctx.save(); if (i===0 && I>0){ ctx.translate(x+30,y+44); ctx.rotate(Math.sin(t*40)*0.18); ctx.translate(-(x+30),-(y+44)); } ctx.fillStyle=fgc; emoji(e,x+30,y+54,28); ctx.restore();
+      ctx.fillStyle=fgc; F(14,'700'); ctx.textAlign='left'; ctx.fillText(n,x+56,y+24); ctx.fillStyle=muted; F(13,'400'); wrap(d,x+56,y+44,144,17); }); }
+  $('rmI').textContent=I.toFixed(1)+' A'; $('rmN').textContent=String(held); $('rmC').textContent=I>0?'turned '+(M.dir>0?'right':'left'):'points north'; $('rmE').textContent=I>0?'on':'off';
+}
+
+// ---------------------------------------------------------------- CHEMICAL
+function drawChem(){
+  const W=cv.width, fg=css('--fg'), muted=css('--muted'), plate=C.set==='plate';
+  const I=C.sw?0.4*C.cells:0, bx=230, bw=C.cells*60;
+  if (plate) C.coat=Math.min(1,C.coat+DT*I*0.045);
+  // beaker and solution
+  ctx.fillStyle=plate?'rgba(60,140,220,.55)':'rgba(190,225,240,.6)'; ctx.fillRect(84,250,432,218);
+  ctx.strokeStyle='#8a99a6'; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(80,215); ctx.lineTo(80,470); ctx.lineTo(520,470); ctx.lineTo(520,215); ctx.stroke();
+  // circuit: + (left end of the battery) → the + electrode; − electrode → switch → lamp → battery −
+  cable([[bx-bw/2-9,70],[150,70],[150,200]],I,'cA'); cable([[450,200],[450,70],[bx+bw/2+9,70]],I,'cB');
+  battery(bx,70,C.cells,true); lamp(335,70,I>0?Math.min(1.2,I*1.1):0); knifeSwitch(410,70,C.sw);
+  ctx.fillStyle='#8a6a3a'; ctx.fillRect(100,196,400,10);
+  // electrodes
+  if (plate){ const w=34*(1-0.3*C.coat); ctx.fillStyle='#c87533'; ctx.fillRect(150-w/2,200,w,230); ctx.fillStyle='rgba(255,255,255,.18)'; ctx.fillRect(150-w/2,200,w/3,230);
+    const cu=C.coat, mix=(a,b)=>Math.round(a+(b-a)*cu), sc=`rgb(${mix(205,200)},${mix(210,117)},${mix(218,51)})`;
+    ctx.fillStyle=sc; ctx.fillRect(446,200,8,170); ctx.beginPath(); ctx.ellipse(450,400,22,34,0,0,7); ctx.fill(); ctx.strokeStyle='rgba(0,0,0,.25)'; ctx.lineWidth=1; ctx.stroke(); }
+  else { for (const x of [150,450]){ ctx.fillStyle='#3a3f47'; ctx.fillRect(x-9,200,18,230); } }
+  // particles / bubbles
+  if (I>0 && plate && layer('particles')){ if (Math.random()<DT*I*14) C.parts.push({x:150+20,y:280+Math.random()*140,tx:428+Math.random()*10,ty:300+Math.random()*120}); }
+  C.parts=C.parts.filter(p=>{ const dx=p.tx-p.x, dy=p.ty-p.y, d=Math.hypot(dx,dy); if (d<4) return false; const sp=(I>0?60+60*I:0)*DT; p.x+=dx/d*sp; p.y+=dy/d*sp; return true; });
+  if (plate && layer('particles')) for (const p of C.parts){ ctx.fillStyle='#e07b39'; ctx.strokeStyle='#7a3b10'; ctx.lineWidth=1; ctx.beginPath(); ctx.arc(p.x,p.y,4,0,7); ctx.fill(); ctx.stroke(); }
+  if (!plate){ if (I>0){ for (const [x,rate] of [[150,7],[450,14]]) if (Math.random()<DT*I*rate) C.bubbles.push({x:x+(Math.random()*2-1)*9,y:330+Math.random()*100,r:2+Math.random()*3}); }
+    C.bubbles=C.bubbles.filter(b=>{ b.y-=DT*(50+b.r*12); return b.y>254; });
+    ctx.strokeStyle='rgba(255,255,255,.95)'; ctx.fillStyle='rgba(255,255,255,.35)'; ctx.lineWidth=1.2; for (const b of C.bubbles){ ctx.beginPath(); ctx.arc(b.x,b.y,b.r,0,7); ctx.fill(); ctx.stroke(); } }
+  else C.bubbles=[];
+  if (layer('labels')){ ctx.fillStyle=fg; F(13,'700'); ctx.textAlign='center';
+    ctx.textAlign='left'; ctx.fillText(plate?'+ copper plate':'+ carbon rod',176,228); ctx.textAlign='right'; ctx.fillText(plate?'− spoon':'− carbon rod',428,228); ctx.textAlign='center';
+    ctx.fillStyle=muted; F(13,'600'); ctx.textAlign='left'; ctx.fillText(plate?'copper sulfate solution':'salty water',96,460); ctx.textAlign='center';
+    ctx.fillText('lamp',335,104); ctx.fillText('switch',410,100);
+    if (plate && C.coat>0.05) { ctx.fillStyle=fg; ctx.textAlign='right'; ctx.fillText('copper coats the spoon',504,460); }
+    if (!plate && I>0){ ctx.fillStyle=fg; ctx.textAlign='right'; ctx.fillText('bubbles of gas at both rods',504,460); } }
+  // uses and facts
+  if (layer('uses')) useCards('Uses of the chemical effect',[
+    {e:'🥄',n:'Electroplating cutlery',d:'A thin layer of silver or nickel: shiny and does not rust.'},
+    {e:'💍',n:'Gold-plated jewellery',d:'Looks attractive and does not tarnish.'},
+    {e:'🚲',n:'Chrome-plated parts',d:'Bicycle and car parts, taps: shiny and protected from rusting.'},
+    {e:'⚗️',n:'Electrolysis',d:'Using electricity to break down compounds, e.g. to get aluminium.'}],560,60,328,82);
+  if (layer('facts')){ ctx.fillStyle=css('--bg'); rr(560,400,328,128,8); ctx.fill(); ctx.fillStyle=fg; F(13,'400'); ctx.textAlign='left';
+    wrap('The chemical effect: a current through some solutions causes a chemical change. A metal can coat the negative electrode (electroplating), or bubbles of gas form at the electrodes. The lamp shows that the solution conducts electricity.',572,422,306,17); }
+  $('rcI').textContent=I.toFixed(1)+' A'; $('rcLbl').textContent=plate?'Copper coating':'Gas bubbles';
+  $('rcC').textContent=plate?(C.coat<0.03?'none':C.coat<0.35?'thin':C.coat<0.75?'thicker':'thick'):(I>0?'forming':'none');
+}
+
+// ---------------------------------------------------------------- POWER AND COST
+const kW=a=>a.W/1000, kWh=a=>kW(a)*a.h, money=c=>'$'+(c/100).toFixed(2), num=x=>String(+x.toFixed(3));
+function drawPower(){
+  const W=cv.width, fg=css('--fg'), muted=css('--muted'), acc=css('--accent'), bg=css('--bg'), line=css('--line'), good=css('--good');
+  cards=[];
+  APPS.forEach((a,i)=>{ const x=9+i*98, y=8, w=92, h=118; cards.push({x,y,w,h,i});
+    ctx.fillStyle=a.on?'rgba(31,111,235,.10)':bg; ctx.strokeStyle=i===P.sel?acc:a.on?acc:line; ctx.lineWidth=i===P.sel?3.5:a.on?2:1; rr(x,y,w,h,8); ctx.fill(); ctx.stroke();
+    ctx.globalAlpha=a.on?1:0.55; ctx.fillStyle=fg; emoji(a.emo,x+w/2,y+38,28); ctx.globalAlpha=1;
+    ctx.fillStyle=fg; F(13,'700'); ctx.textAlign='center'; ctx.fillText(a.name,x+w/2,y+64); FM(13,'600'); ctx.fillText(a.W+' W',x+w/2,y+84);
+    ctx.fillStyle=a.on?good:muted; F(13,'600'); ctx.fillText(a.on?num(a.h)+' h a day':'off',x+w/2,y+104); });
+  // bar chart of energy per day
+  const on=APPS.filter(a=>a.on), tot=on.reduce((s,a)=>s+kWh(a),0), totW=on.reduce((s,a)=>s+a.W,0);
+  ctx.fillStyle=fg; F(15,'700'); ctx.textAlign='left'; ctx.fillText('Energy used per day',16,156);
+  ctx.fillStyle=muted; F(13,'400'); ctx.fillText('energy (kWh) = power (kW) × time (h)',190,156);
+  const rowH=Math.min(25,180/Math.max(1,on.length)), scale=Math.min(26,210/Math.max(0.01,...on.map(kWh))); // px per kWh
+  on.forEach((a,i)=>{ const y=172+i*rowH; ctx.fillStyle=fg; F(13,'600'); ctx.textAlign='left'; ctx.fillText(a.name,16,y+14);
+    const bw=Math.max(2,kWh(a)*scale); ctx.fillStyle=APPS.indexOf(a)===P.sel?acc:'#7aa7e8'; ctx.fillRect(110,y+2,bw,Math.min(16,rowH-5));
+    ctx.fillStyle=fg; FM(13,'500'); ctx.fillText(num(kW(a))+' kW × '+num(a.h)+' h = '+num(kWh(a))+' kWh',118+bw,y+14); });
+  if (!on.length){ ctx.fillStyle=muted; F(13,'400'); ctx.fillText('Nothing is in use. Tap a card to switch an appliance on.',16,190); }
+  const ty=172+Math.max(1,on.length)*rowH+14;
+  ctx.fillStyle=fg; F(14,'700'); ctx.textAlign='left'; ctx.fillText('Total: '+num(tot)+' kWh per day',16,ty);
+  if (P.cost){ ctx.fillStyle=css('--hot'); F(14,'700'); ctx.fillText('(G3) Cost: '+num(tot)+' kWh × '+P.price+' ¢ = '+money(tot*P.price)+' a day',16,ty+20); }
+  // the chosen appliance
+  const a=APPS[P.sel], x0=560, y0=140;
+  ctx.fillStyle=bg; rr(x0,y0,330,250,10); ctx.fill();
+  ctx.fillStyle=fg; emoji(a.emo,x0+28,y0+36,26); ctx.textAlign='left'; F(16,'700'); ctx.fillText(a.full,x0+52,y0+30);
+  ctx.fillStyle=a.on?good:muted; F(13,'600'); ctx.fillText(a.on?'in use':'off',x0+52,y0+48);
+  ctx.fillStyle=fg; F(14,'600'); ctx.fillText('Power rating: '+a.W+' W = '+num(kW(a))+' kW',x0+14,y0+76);
+  F(13,'400'); ctx.fillStyle=muted; wrap('Power is the energy transferred each second. Its unit is the watt (W): 1 W = 1 J every second.',x0+14,y0+98,302,17);
+  ctx.fillStyle=fg; F(14,'600'); ctx.fillText('It transfers '+a.W+' J every second.',x0+14,y0+146);
+  if (layer('joules')){ if (a.on) P.joules+=a.W*DT; ctx.fillStyle=css('--accent'); FM(14,'600'); ctx.fillText('So far: '+Math.round(P.joules).toLocaleString('en-GB')+' J',x0+14,y0+168); }
+  ctx.fillStyle=fg; F(14,'600'); ctx.fillText('Each day: '+num(kW(a))+' kW × '+num(a.h)+' h = '+num(kWh(a))+' kWh',x0+14,y0+200);
+  if (P.cost){ ctx.fillStyle=css('--hot'); ctx.fillText('(G3) Cost: '+num(kWh(a))+' × '+P.price+' ¢ = '+money(kWh(a)*P.price)+' a day',x0+14,y0+222); }
+  // electricity meter: the disc spins faster when more power is being used
+  if (layer('joules')){ const mx=x0+282, my=y0+180; P.disc+=DT*totW/400;
+    ctx.fillStyle='#e9e6dc'; rr(mx-34,my-46,68,80,8); ctx.fill(); ctx.strokeStyle='#9a9384'; ctx.lineWidth=1.5; ctx.stroke();
+    ctx.fillStyle='#22262c'; ctx.fillRect(mx-26,my-38,52,16); ctx.fillStyle='#e6f0d0'; FM(13,'600'); ctx.textAlign='center'; ctx.fillText(String(Math.floor(1234+P.joules/3.6e6)).padStart(5,'0'),mx,my-25);
+    ctx.fillStyle='#b9bec6'; ctx.beginPath(); ctx.ellipse(mx,my+6,24,7,0,0,7); ctx.fill(); const ph=P.disc%(2*Math.PI); ctx.fillStyle='#c0392b'; ctx.fillRect(mx+24*Math.cos(ph)-2,my+6+7*Math.sin(ph)-3,4,6);
+    ctx.fillStyle=muted; F(13,'600'); ctx.fillText('meter',mx,my+28); }
+  // LED versus filament lamp
+  if (layer('compare')){ const y=410, h=122, hrs=6; ctx.fillStyle=bg; rr(10,y,880,h,10); ctx.fill();
+    ctx.fillStyle=fg; F(15,'700'); ctx.textAlign='left'; ctx.fillText('Same light, different power: lamps on for '+hrs+' hours a day',24,y+24);
+    for (const [k,x,Wt,name,col] of [[0,90,60,'Filament lamp','#ff9d00'],[1,470,8,'LED lamp','#9cc6ff']]){
+      const by=y+82; glow(x,by-16,1,14); ctx.fillStyle='rgba(255,246,200,.95)'; ctx.strokeStyle='#8a929c'; ctx.lineWidth=1.5; ctx.beginPath(); ctx.arc(x,by-16,15,0,7); ctx.fill(); ctx.stroke();
+      ctx.fillStyle='#c9ced4'; ctx.fillRect(x-7,by-2,14,10);
+      if (k===0){ ctx.strokeStyle='#ff9d00'; ctx.lineWidth=1.6; ctx.beginPath(); ctx.moveTo(x-6,by-14); for (let i=1;i<=6;i++) ctx.lineTo(x-6+i*2,by-14+(i%2?-4:3)); ctx.stroke();
+        ctx.strokeStyle='rgba(228,87,46,.6)'; ctx.lineWidth=2; for (let j=0;j<3;j++){ const xx=x+26+j*9; ctx.beginPath(); for (let q=0;q<=10;q++){ const yy=by-6-q*4; const xw=xx+Math.sin(t*3+q*0.6+j)*3; q?ctx.lineTo(xw,yy):ctx.moveTo(xw,yy);} ctx.stroke(); } }
+      else { ctx.fillStyle='#ffe9a8'; ctx.fillRect(x-6,by-20,12,8); }
+      const e=Wt/1000*hrs; ctx.textAlign='left'; ctx.fillStyle=fg; F(14,'700'); ctx.fillText(name+': '+Wt+' W',x+(k===0?66:40),y+56);
+      F(13,'600'); FM(13,'500'); ctx.fillText(num(Wt/1000)+' kW × '+hrs+' h = '+num(e)+' kWh a day',x+(k===0?66:40),y+78);
+      if (P.cost){ ctx.fillStyle=css('--hot'); ctx.fillText('(G3) '+money(e*P.price)+' a day',x+(k===0?66:40),y+98); }
+      if (k===0){ ctx.fillStyle=muted; F(13,'400'); ctx.fillText('gets hot: most of its energy is wasted as heat',x+66,y+118); }
+      else { ctx.fillStyle=muted; F(13,'400'); ctx.fillText('stays cool: uses far less energy for the same light',x+40,y+118); } } }
+  const totC=tot*P.price;
+  $('rpP').textContent=totW.toLocaleString('en-GB')+' W'; $('rpE').textContent=num(tot)+' kWh';
+  $('rpC').textContent=P.cost?money(totC):'tick (G3)'; $('rpM').textContent=P.cost?money(totC*30):'tick (G3)';
+}
+
+// ---------------------------------------------------------------- frame, notice, controls
+function frame(now){ DT=Math.min(0.05,(now-last)/1000); last=now; t+=DT; ctx.clearRect(0,0,cv.width,cv.height);
+  ({heat:drawHeat,magnet:drawMagnet,chem:drawChem,power:drawPower})[mode](); notice(); requestAnimationFrame(frame); }
+function notice(){ let h='';
+  if (mode==='heat'){ const I=H.blown?0:H.I;
+    if (H.blown) h='<b>The fuse has blown.</b> The current was bigger than 3 A, so the thin fuse wire got so hot that it melted. The circuit is broken and the current stops, which protects the wiring from overheating. Press “Replace the fuse”.';
+    else if (H.mat==='cu') h='<b>Copper wire.</b> Copper has a low resistance, so it hardly heats up even with a large current. That is why connecting wires are made of copper.';
+    else if (I===0) h='<b>No current.</b> Turn up the current and watch the thin nichrome wire.';
+    else h='<b>Heating effect.</b> A current heats the wire it flows through. The bigger the current, the hotter the wire: it glows red, then orange-yellow. Kettles, toasters and irons use this.'+(H.fuse?' Above 3 A the fuse wire melts.':''); }
+  else if (mode==='magnet') h=!M.sw?'<b>Switch open.</b> No current, so no magnetism: the paper clips drop and the compass needle points north again. An electromagnet can be switched off.'
+    :'<b>Magnetic effect.</b> A current in a coil makes it a magnet. More turns or more current pick up more paper clips. An iron core makes it much stronger. The current in a wire also turns a compass needle.'+(M.dir<0?' Reversing the current swaps the N and S poles and turns the needle the other way.':'');
+  else if (mode==='chem') h=C.set==='plate'?(C.sw?'<b>Chemical effect: electroplating.</b> The current carries copper from the solution onto the spoon (the negative electrode), coating it with a thin layer of copper. The copper plate slowly gets thinner. More current, faster plating.':'<b>Switch open.</b> No current, so no copper is deposited.')
+    :(C.sw?'<b>Chemical effect: electrolysis.</b> The current breaks down the solution, and bubbles of gas form at both carbon rods. The lamp lights, so the solution conducts electricity.':'<b>Switch open.</b> No current, so no bubbles form.');
+  else h='<b>Power and cost.</b> Power is the energy transferred each second, in watts (W). Energy used (kWh) = power (kW) × time (h). Appliances that heat or cool, used for many hours, use the most energy.'+(P.cost?' (G3) Cost = energy in kWh × price per kWh.':'');
+  if ($('notice').innerHTML!==h) $('notice').innerHTML=h; }
+const seg=(id,fn)=>$(id).addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; [...$(id).children].forEach(x=>x.setAttribute('aria-pressed',x===b)); fn(b.dataset.v); });
+seg('modeSeg',v=>{ mode=v; for (const [k,id] of [['heat','heatCtl'],['magnet','magCtl'],['chem','chemCtl'],['power','powCtl']]){ $(id).classList.toggle('hide',mode!==k); $(id).style.display=mode===k?'flex':''; } });
+$('hI').addEventListener('input',()=>{ H.I=+$('hI').value; $('hIV').textContent=H.I.toFixed(1)+' A'; });
+seg('matSeg',v=>H.mat=v);
+$('fuseOn').addEventListener('change',()=>{ H.fuse=$('fuseOn').checked; H.blown=false; H.Tf=30; });
+$('fuseNew').addEventListener('click',()=>{ H.blown=false; H.Tf=30; });
+$('mSw').addEventListener('change',()=>M.sw=$('mSw').checked);
+seg('turnSeg',v=>M.turns=+v); seg('mCellSeg',v=>M.cells=+v); seg('dirSeg',v=>M.dir=+v);
+$('core').addEventListener('change',()=>M.core=$('core').checked);
+seg('setSeg',v=>{ C.set=v; C.parts=[]; C.bubbles=[]; });
+$('cSw').addEventListener('change',()=>C.sw=$('cSw').checked);
+seg('cCellSeg',v=>C.cells=+v);
+$('cReset').addEventListener('click',()=>{ C.coat=0; C.parts=[]; C.bubbles=[]; });
+// power controls
+const sel=$('app'); APPS.forEach((a,i)=>{ const o=document.createElement('option'); o.value=i; o.textContent=a.full+' · '+a.W+' W'; sel.appendChild(o); });
+function syncApp(){ const a=APPS[P.sel]; sel.value=P.sel; $('appOn').checked=a.on; $('hrs').value=a.h; $('hrsV').textContent=num(a.h)+' h'; }
+sel.addEventListener('change',()=>{ P.sel=+sel.value; P.joules=0; syncApp(); });
+$('appOn').addEventListener('change',()=>{ APPS[P.sel].on=$('appOn').checked; });
+$('hrs').addEventListener('input',()=>{ APPS[P.sel].h=+$('hrs').value; $('hrsV').textContent=num(APPS[P.sel].h)+' h'; });
+$('showCost').addEventListener('change',()=>{ P.cost=$('showCost').checked; $('priceRow').classList.toggle('hide',!P.cost); });
+$('price').addEventListener('input',()=>{ P.price=+$('price').value; $('priceV').textContent=P.price+' ¢'; });
+$('allOff').addEventListener('click',()=>{ APPS.forEach(a=>a.on=false); syncApp(); });
+cv.addEventListener('click',e=>{ if (mode!=='power') return; const r=cv.getBoundingClientRect(), k=cv.width/r.width, x=(e.clientX-r.left)*k, y=(e.clientY-r.top)*k;
+  const c=cards.find(c=>x>=c.x&&x<=c.x+c.w&&y>=c.y&&y<=c.y+c.h); if (!c) return;
+  if (P.sel===c.i) APPS[c.i].on=!APPS[c.i].on; else { P.sel=c.i; P.joules=0; if (!APPS[c.i].on) APPS[c.i].on=true; } syncApp(); });
+syncApp(); requestAnimationFrame(frame);
+})();
+</script>

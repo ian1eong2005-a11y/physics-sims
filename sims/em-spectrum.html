@@ -4,20 +4,20 @@
 <style>
 :root{
   --bg:#eef1f4; --panel:#ffffff; --fg:#1d2430; --muted:#5b6675; --line:#cfd6de;
-  --accent:#1f6feb; --warn:#e4572e; --ok:#2e9e5b;
+  --accent:#1f6feb; --warn:#e4572e; --ok:#2e9e5b; --tile:#f6f8fa;
   --display:"Bricolage Grotesque",system-ui,sans-serif; --body:"IBM Plex Sans",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,monospace;
 }
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#141920;--panel:#1d242e;--fg:#e8edf3;--muted:#98a4b3;--line:#303a47;--accent:#5a9cff;--warn:#ff7a50;--ok:#4cc078;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#141920;--panel:#1d242e;--fg:#e8edf3;--muted:#98a4b3;--line:#303a47;--accent:#5a9cff;--warn:#ff7a50;--ok:#4cc078;color-scheme:dark}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#141920;--panel:#1d242e;--fg:#e8edf3;--muted:#98a4b3;--line:#303a47;--accent:#5a9cff;--warn:#ff7a50;--ok:#4cc078;--tile:#262f3b;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#141920;--panel:#1d242e;--fg:#e8edf3;--muted:#98a4b3;--line:#303a47;--accent:#5a9cff;--warn:#ff7a50;--ok:#4cc078;--tile:#262f3b;color-scheme:dark}
 *{box-sizing:border-box}
 body{background:var(--bg);color:var(--fg);font-family:var(--body);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:16px;line-height:1.45}
 header{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px;margin-bottom:12px}
 h1{font-family:var(--display);font-weight:700;font-size:1.5rem;margin:0}
 .lo{font-family:var(--mono);font-size:.78rem;color:var(--muted)}
-.wrap{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px}
 @media (max-width:820px){.wrap{grid-template-columns:1fr}}
 .stage{min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px}
-canvas{display:block;width:100%;height:auto;cursor:pointer}
+canvas{display:block;width:100%;height:auto;cursor:pointer;touch-action:none}
 .notice{font-size:.9rem;color:var(--muted);margin:8px 2px 0}
 .notice b{color:var(--fg)}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:12px;align-self:start}
@@ -34,102 +34,354 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .buttons{display:flex;gap:8px}
 .btn{flex:1;font:inherit;font-weight:600;padding:9px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg);cursor:pointer}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.score{font-family:var(--mono);font-size:1rem;background:var(--bg);border-radius:8px;padding:8px 10px;text-align:center}
+.tip{font-size:.85rem;color:var(--muted)}
 </style>
 
 <header>
   <h1>EM Spectrum Explorer</h1>
-  <span class="lo">5086 · 10a–10d · order, uses and hazards</span>
+  <span class="lo">5086 · 10a–10d · order, same speed, uses and hazards</span>
 </header>
 
 <div class="wrap">
   <div class="stage">
-    <canvas id="c" width="900" height="520" aria-label="The electromagnetic spectrum with an animated wave"></canvas>
-    <p class="notice"><b>What to notice.</b> Every region is the same kind of wave: transverse, and all travelling at the same speed in a vacuum (3 × 10⁸ m/s). Watch the race: the waves differ only in wavelength and frequency. Going from radio to gamma, the wavelength gets shorter and the frequency gets higher, and so does the energy carried, which is why the right-hand end is the dangerous end.</p>
+    <canvas id="c" width="900" height="520" aria-label="The electromagnetic spectrum: regions, an animated wave, a speed race, and sorting games"></canvas>
+    <p class="notice" id="notice"></p>
   </div>
 
   <div class="panel">
     <div class="ctl">
-      <label for="pos">Slide along the spectrum (or click a band)</label>
-      <input type="range" id="pos" min="0" max="6" step="0.01" value="3">
+      <span class="lbl">Mode</span>
+      <div class="seg" id="modeSeg">
+        <button data-v="spec" aria-pressed="true">Spectrum</button>
+        <button data-v="race" aria-pressed="false">Speed race</button>
+        <button data-v="order" aria-pressed="false">Order it</button>
+        <button data-v="uses" aria-pressed="false">Which region?</button>
+      </div>
     </div>
-    <div class="ctl">
+
+    <div id="specCtl" class="ctl" style="gap:12px">
+      <div class="ctl">
+        <label for="pos">Slide along the spectrum (or click a band)</label>
+        <input type="range" id="pos" min="0" max="6" step="0.01" value="0">
+      </div>
       <label class="check"><input type="checkbox" id="names" checked> Show region names</label>
-      <label class="check"><input type="checkbox" id="race" checked> Show the speed race</label>
-      <label class="check"><input type="checkbox" id="quizmode"> Hide names (quiz mode)</label>
+      <div class="card" id="card" data-layer="card"></div>
     </div>
-    <div class="card" id="card" data-layer="card"></div>
-    <div class="buttons"><button class="btn" id="shuffle">Random region</button></div>
+
+    <div id="raceCtl" class="ctl hide" style="gap:12px">
+      <p class="tip">Seven EM waves leave the source at the same moment and cross empty space (a vacuum). Watch the fronts, then watch the crest counters.</p>
+      <label class="check"><input type="checkbox" id="slow"> Slow motion</label>
+      <div class="buttons">
+        <button class="btn primary" id="play">Pause</button>
+        <button class="btn" id="reset">Restart race</button>
+      </div>
+    </div>
+
+    <div id="orderCtl" class="ctl hide" style="gap:12px">
+      <div class="ctl">
+        <label for="orderBy">Put them in order of</label>
+        <select id="orderBy">
+          <option value="lam">wavelength: longest on the left</option>
+          <option value="freq">frequency: highest on the left</option>
+        </select>
+      </div>
+      <p class="tip">Drag each tile into a box on the strip (or tap a tile, then tap a box). Then press Check.</p>
+      <div class="score" id="orderScore">0 / 7 placed</div>
+      <div class="buttons">
+        <button class="btn primary" id="check">Check</button>
+        <button class="btn" id="newOrder">Shuffle</button>
+      </div>
+    </div>
+
+    <div id="usesCtl" class="ctl hide" style="gap:12px">
+      <p class="tip">A use or a hazard appears. Click the region of the spectrum it belongs to.</p>
+      <div class="score" id="useScore">Score 0 / 0</div>
+      <div class="buttons"><button class="btn primary" id="next">Next picture</button></div>
+    </div>
   </div>
 </div>
 
 <script>
-// Show / hide layers (sims/_shared.js). No #modeSeg: one mode ('all').
+// Show / hide layers (sims/_shared.js).
 window.SIM_LAYERS=[
-  {id:'names',label:'Region names on the strip',simple:true,input:'names'},
-  {id:'card',label:'Region card (wavelength, uses, hazard)',simple:true},
-  {id:'trends',label:'Trend arrows above the strip (wavelength, frequency, energy)'},
-  {id:'scale',label:'Wavelength scale under the strip'},
-  {id:'ionising',label:'"Ionising" marker'},
-  {id:'lambda',label:'Wavelength marker (λ) on the wave'},
-  {id:'race',label:'Speed race',input:'race'},
-  {id:'text',label:'Sentences above the wave and the race'},
+  {id:'names',label:'Region names on the strip',modes:['spec'],simple:true,input:'names'},
+  {id:'trends',label:'Trend arrows (wavelength, frequency, energy)',modes:['spec','order'],simple:['spec']},
+  {id:'scale',label:'Wavelength scale under the strip',modes:['spec']},
+  {id:'hazband',label:'Heating / ionising brackets',modes:['spec']},
+  {id:'wave',label:'Animated wave of the chosen region',modes:['spec'],simple:true},
+  {id:'lambda',label:'Wavelength marker (λ) on the wave',modes:['spec']},
+  {id:'meters',label:'Frequency and energy bars',modes:['spec']},
+  {id:'uses',label:'Pictures of uses and the hazard',modes:['spec'],simple:true},
+  {id:'card',label:'Region card in the panel',modes:['spec']},
+  {id:'counters',label:'Crest counters at the finish',modes:['race'],simple:true},
+  {id:'text',label:'Sentences on the diagram',modes:['race','uses']},
 ];
 (() => {
 const cv=document.getElementById('c'), ctx=cv.getContext('2d');
 const $=id=>document.getElementById(id);
 const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-// Order, typical wavelength (for the scale), the 5086 10c uses and 10d hazards.
+const W=cv.width, H=cv.height;
+// The seven regions in order of decreasing wavelength, with the 5086 10c uses and 10d hazards.
 const BANDS=[
-  {name:'Radio waves', short:'Radio', lam:'> 10 cm, up to km', uses:['radio and television communication','astronomy (radio telescopes)','RFID tags'], haz:'Low energy: no known harm at everyday levels.', col:'#8a6a3a'},
-  {name:'Microwaves', short:'Micro', lam:'about 1 mm – 10 cm', uses:['mobile (cell) phones','microwave ovens','satellite television'], haz:'Heating effect: absorbed by water in body cells, which can heat and damage tissue.', col:'#c0392b'},
-  {name:'Infrared', short:'IR', lam:'about 1 μm – 1 mm', uses:['infrared remote controllers','intruder alarms','thermal imaging'], haz:'Heating effect: strong infrared can burn the skin.', col:'#d35400'},
-  {name:'Visible light', short:'Visible', lam:'about 400 – 700 nm', uses:['photography','optical fibres in medicine and telecommunications'], haz:'Very bright light (e.g. lasers, the Sun) can damage the retina.', col:'#2e9e5b'},
-  {name:'Ultraviolet', short:'UV', lam:'about 10 – 400 nm', uses:['sunbeds','bank note authentication','disinfecting water'], haz:'Ionising: damages skin cells (sunburn, skin cancer) and can harm the eyes.', col:'#7b3fe4'},
-  {name:'X-rays', short:'X-rays', lam:'about 0.01 – 10 nm', uses:['medical radiology (X-ray images)','security screening (airport scanners)','industrial defect detection'], haz:'Ionising: can damage or kill cells and cause mutations / cancer. Exposure is kept low and shielded with lead.', col:'#1f6feb'},
-  {name:'Gamma rays', short:'Gamma', lam:'< 0.01 nm', uses:['sterilising food (and medical equipment)','detection of cancer','treatment of cancer (radiotherapy)'], haz:'Most ionising and penetrating: kills or mutates cells. Also used deliberately to kill cancer cells and microbes.', col:'#1d2430'},
+  {name:'Radio waves', short:'Radio', lam:'longer than about 10 cm (up to km)', col:'#8a6a3a',
+   uses:[['radio and television communication','mast'],['astronomy (radio telescopes)','scope'],['RFID tags','rfid']],
+   haz:['low','Low energy: no known harm at everyday levels.']},
+  {name:'Microwaves', short:'Micro', lam:'about 1 mm to 10 cm', col:'#c0392b',
+   uses:[['mobile (cell) phones','phone'],['microwave ovens','oven'],['satellite television','satdish']],
+   haz:['heat','Heating effect: absorbed by water in body cells, which heats and can damage tissue.']},
+  {name:'Infrared', short:'Infrared', lam:'about 700 nm to 1 mm', col:'#d35400',
+   uses:[['infrared remote controllers','remote'],['intruder alarms','alarm'],['thermal imaging','thermal']],
+   haz:['heat','Heating effect: too much infrared can burn the skin.']},
+  {name:'Visible light', short:'Visible', lam:'about 400 nm to 700 nm', col:'#2e9e5b',
+   uses:[['photography','camera'],['optical fibres in medicine and telecommunications','fibre']],
+   haz:['bright','Very bright light (lasers, looking at the Sun) can damage the retina.']},
+  {name:'Ultraviolet', short:'UV', lam:'about 10 nm to 400 nm', col:'#7b3fe4',
+   uses:[['sunbeds','sunbed'],['bank note authentication','note'],['disinfecting water','water']],
+   haz:['ion','Ionising: damages skin cells (sunburn, skin cancer) and can harm the eyes.']},
+  {name:'X-rays', short:'X-rays', lam:'about 0.01 nm to 10 nm', col:'#1f6feb',
+   uses:[['medical radiology (X-ray images)','xhand'],['security screening (airport scanners)','scanner'],['industrial defect detection','weld']],
+   haz:['ion','Ionising: can damage or kill cells and cause cancer. Exposure is kept low.']},
+  {name:'Gamma rays', short:'Gamma', lam:'shorter than about 0.01 nm', col:'#3a4250',
+   uses:[['sterilising food','food'],['detection of cancer','detect'],['treatment of cancer','therapy']],
+   haz:['ion','Most ionising and penetrating: kills or mutates cells.']},
 ];
-let t=0;
-const pos=()=>+$('pos').value;
-const band=()=>BANDS[Math.min(6,Math.max(0,Math.round(pos())))];
+const HAZ={low:['No known harm','#2e9e5b'],heat:['Heating','#e08a00'],bright:['Bright light','#c9a400'],ion:['Ionising','#d62828']};
+let mode='spec', t=0;
 
-function draw(){
-  const W=cv.width,H=cv.height, fg=css('--fg'),muted=css('--muted'),line=css('--line'),accent=css('--accent');
-  ctx.clearRect(0,0,W,H);
-  const quiz=$('quizmode').checked, showNames=$('names').checked && !quiz;
-  // spectrum bar
-  const bx=40, bw=W-80, by=60, bh=70, seg=bw/7;
-  BANDS.forEach((b,i)=>{ ctx.fillStyle=b.col; ctx.globalAlpha=.85; ctx.fillRect(bx+i*seg,by,seg,bh); ctx.globalAlpha=1;
-    if (i===3){ const g=ctx.createLinearGradient(bx+i*seg,0,bx+(i+1)*seg,0); ['#e53935','#fb8c00','#fdd835','#43a047','#1e88e5','#8e24aa'].forEach((c,k)=>g.addColorStop(k/5,c)); ctx.fillStyle=g; ctx.fillRect(bx+i*seg,by,seg,bh); }
-    ctx.fillStyle='#fff'; ctx.font='600 13px IBM Plex Sans, sans-serif'; ctx.textAlign='center'; ctx.fillText(showNames?b.short:'?', bx+i*seg+seg/2, by+bh/2+5); });
-  // highlight current
-  const bi=BANDS.indexOf(band()); ctx.strokeStyle=fg; ctx.lineWidth=3; ctx.strokeRect(bx+bi*seg+1.5,by+1.5,seg-3,bh-3); ctx.lineWidth=1;
-  // arrows for the trends
-  if (layer('trends')){ ctx.fillStyle=fg; ctx.font='600 12px IBM Plex Sans, sans-serif'; ctx.textAlign='left'; ctx.fillText('longer wavelength, lower frequency, less energy', bx, by-30); ctx.textAlign='right'; ctx.fillText('shorter wavelength, higher frequency, more energy', bx+bw, by-30);
-  ctx.strokeStyle=muted; ctx.beginPath(); ctx.moveTo(bx+300,by-16); ctx.lineTo(bx,by-16); ctx.moveTo(bx+8,by-21); ctx.lineTo(bx,by-16); ctx.lineTo(bx+8,by-11); ctx.moveTo(bx+bw-300,by-16); ctx.lineTo(bx+bw,by-16); ctx.moveTo(bx+bw-8,by-21); ctx.lineTo(bx+bw,by-16); ctx.lineTo(bx+bw-8,by-11); ctx.stroke(); }
-  // wavelength scale under the bar
-  if (layer('scale')){ ctx.fillStyle=muted; ctx.font='11px IBM Plex Mono, monospace'; ctx.textAlign='center';
-  ['1 km','1 m','1 cm','1 mm','1 μm','1 nm','0.01 nm','<'].forEach((l,i)=>{ if(i<7){ ctx.fillText(l, bx+i*seg, by+bh+16); ctx.fillRect(bx+i*seg-0.5,by+bh,1,5); } });
-  ctx.fillText('approximate wavelength', bx+bw/2, by+bh+34); }
-  if (layer('ionising')){ ctx.fillStyle=css('--warn'); ctx.font='600 11px IBM Plex Sans, sans-serif'; ctx.textAlign='right'; ctx.fillText('ionising (UV, X, gamma) →', bx+bw, by+bh+34); }
-  // the wave: wavelength shrinks along the spectrum (visual, not to scale)
-  const p=pos(); const lam = 180*Math.pow(0.55,p)+10; const wy=$('race').checked?230:300, wx0=60, wx1=W-60; // wave moves down to the middle when the race is hidden
-  if (layer('text')){ ctx.fillStyle=fg; ctx.font='600 13px IBM Plex Sans, sans-serif'; ctx.textAlign='left'; ctx.fillText((showNames?band().name:'This region')+': a transverse wave, wavelength shown shrinking as you move right (not to scale)', wx0, wy-50); }
-  ctx.strokeStyle=band().col; ctx.lineWidth=2.5; ctx.beginPath(); for (let x=wx0;x<=wx1;x+=2){ const y=wy+30*Math.sin(2*Math.PI*((x-wx0)/lam - t*1.2)); x===wx0?ctx.moveTo(x,y):ctx.lineTo(x,y); } ctx.stroke(); ctx.lineWidth=1;
-  ctx.strokeStyle=line; ctx.setLineDash([3,3]); ctx.beginPath(); ctx.moveTo(wx0,wy); ctx.lineTo(wx1,wy); ctx.stroke(); ctx.setLineDash([]);
-  ctx.strokeStyle=fg; ctx.fillStyle=fg; ctx.font='600 12px IBM Plex Mono, monospace'; ctx.textAlign='center'; const mx=wx0+((0.25-t*1.2)%1+1)%1*lam; if (mx+lam<wx1 && layer('lambda')){ ctx.beginPath(); ctx.moveTo(mx,wy+40); ctx.lineTo(mx+lam,wy+40); ctx.moveTo(mx,wy+35); ctx.lineTo(mx,wy+45); ctx.moveTo(mx+lam,wy+35); ctx.lineTo(mx+lam,wy+45); ctx.stroke(); ctx.fillText('λ', mx+lam/2, wy+58); }
-  // race: three waves travelling at the same speed
-  if ($('race').checked){ const ry=330; if (layer('text')){ ctx.fillStyle=fg; ctx.font='600 13px IBM Plex Sans, sans-serif'; ctx.textAlign='left'; ctx.fillText('Speed race in a vacuum: radio, visible and gamma all travel at 3 × 10⁸ m/s. Nobody wins.', wx0, ry-6); }
-    const front=((t*120)%(wx1-wx0)); [[0,'Radio'],[3,'Visible'],[6,'Gamma']].forEach(([i,label],k)=>{ const y=ry+28+k*42, lamk=180*Math.pow(0.55,i)+10; ctx.fillStyle=muted; ctx.font='11px IBM Plex Sans, sans-serif'; ctx.textAlign='right'; ctx.fillText(showNames?label:'?', wx0-6, y+4);
-      ctx.strokeStyle=BANDS[i].col; ctx.lineWidth=2; ctx.beginPath(); for (let x=wx0;x<=wx0+front;x+=2){ const yy=y+12*Math.sin(2*Math.PI*((x-wx0)/lamk - t*1.2)); x===wx0?ctx.moveTo(x,yy):ctx.lineTo(x,yy); } ctx.stroke(); ctx.lineWidth=1;
-      ctx.fillStyle=BANDS[i].col; ctx.beginPath(); ctx.arc(wx0+front,y,5,0,7); ctx.fill(); });
-    ctx.strokeStyle=line; ctx.setLineDash([3,3]); ctx.beginPath(); ctx.moveTo(wx0+front,ry+10); ctx.lineTo(wx0+front,ry+130); ctx.stroke(); ctx.setLineDash([]); }
-  // card
-  const b=band(); $('card').innerHTML = `<h2>${quiz?'Region ?':b.name}</h2><div class="k">wavelength ${b.lam}</div><div class="k">transverse · speed in vacuum 3 × 10⁸ m/s</div><b style="display:block;margin-top:8px">Typical uses</b><ul>${b.uses.map(u=>'<li>'+u+'</li>').join('')}</ul><div class="haz"><b>Hazard:</b> ${b.haz}</div>`;
+// ------------------------------------------------------------- drawing helpers
+const font=(px,w='400',f='IBM Plex Sans')=>{ ctx.font=`${w} ${px}px ${f}, sans-serif`; };
+const txt=(s,x,y,col,al='left')=>{ ctx.fillStyle=col; ctx.textAlign=al; ctx.fillText(s,x,y); };
+function wrap(s,x,y,maxW,lh,col,al='center'){ const words=s.split(' '); let line='', n=0; ctx.fillStyle=col; ctx.textAlign=al;
+  for (const w of words){ const tryL=line?line+' '+w:w; if (ctx.measureText(tryL).width>maxW && line){ ctx.fillText(line,x,y+n*lh); n++; line=w; } else line=tryL; }
+  if (line){ ctx.fillText(line,x,y+n*lh); n++; } return n; }
+function rr(x,y,w,h,r,fill,stroke){ ctx.beginPath(); ctx.roundRect(x,y,w,h,r); if (fill){ ctx.fillStyle=fill; ctx.fill(); } if (stroke){ ctx.strokeStyle=stroke; ctx.stroke(); } }
+function arrow(x0,y0,x1,y1,col,w=2){ ctx.strokeStyle=col; ctx.fillStyle=col; ctx.lineWidth=w; ctx.beginPath(); ctx.moveTo(x0,y0); ctx.lineTo(x1,y1); ctx.stroke(); const a=Math.atan2(y1-y0,x1-x0); ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x1-10*Math.cos(a-0.4),y1-10*Math.sin(a-0.4)); ctx.lineTo(x1-10*Math.cos(a+0.4),y1-10*Math.sin(a+0.4)); ctx.fill(); ctx.lineWidth=1; }
+function bandFill(i,x,y,w,h){ ctx.fillStyle=BANDS[i].col; ctx.fillRect(x,y,w,h);
+  if (i===3){ const g=ctx.createLinearGradient(x,0,x+w,0); ['#e53935','#fb8c00','#fdd835','#43a047','#1e88e5','#8e24aa'].forEach((c,k)=>g.addColorStop(k/5,c)); ctx.fillStyle=g; ctx.fillRect(x,y,w,h); } }
+
+// ------------------------------------------------------------- pictures (each drawn in a 120 × 80 box)
+const ICON={
+  mast(fg){ ln(fg,2,[[60,8],[42,76]],[[60,8],[78,76]],[[47,58],[73,58]],[[51,40],[69,40]],[[55,24],[65,24]]); arcs(60,10,[10,18,26],fg); },
+  scope(fg){ ctx.fillStyle='#b8c2cc'; ctx.beginPath(); ctx.ellipse(56,34,34,14,-0.5,0,7); ctx.fill(); ctx.strokeStyle=fg; ctx.lineWidth=2; ctx.stroke(); ln(fg,2,[[56,34],[70,10]],[[58,44],[62,74]],[[44,76],[80,76]]); ctx.fillStyle=fg; ctx.beginPath(); ctx.arc(70,10,3,0,7); ctx.fill(); ln('#8a6a3a',1.5,[[96,6],[78,14]],[[104,16],[82,20]]); },
+  rfid(fg){ rr(20,14,80,52,6,'#f2efe6',fg); ctx.strokeStyle='#8a6a3a'; ctx.lineWidth=1.5; for (let k=0;k<4;k++) ctx.strokeRect(30+k*4,22+k*4,44-k*8,36-k*8); ctx.fillStyle=fg; ctx.fillRect(82,34,10,12); arcs(100,40,[8,14],'#8a6a3a',true); },
+  phone(fg){ rr(42,6,36,68,7,'#2b3440',fg); rr(46,14,28,48,3,'#7fb3ff'); ctx.fillStyle='#ddd'; ctx.beginPath(); ctx.arc(60,68,2.5,0,7); ctx.fill(); arcs(84,18,[8,14,20],'#c0392b',true); },
+  oven(fg){ rr(14,14,92,56,5,'#dfe4ea',fg); rr(20,20,58,44,3,'#3b3f46'); ctx.fillStyle='#f5c26b'; ctx.globalAlpha=.7; ctx.fillRect(24,24,50,36); ctx.globalAlpha=1; ctx.fillStyle=fg; ctx.beginPath(); ctx.arc(92,32,5,0,7); ctx.fill(); ctx.fillRect(86,46,12,4); ctx.fillRect(86,54,12,4); },
+  satdish(fg){ ctx.fillStyle='#b8c2cc'; ctx.beginPath(); ctx.ellipse(46,48,22,9,-0.9,0,7); ctx.fill(); ctx.strokeStyle=fg; ctx.lineWidth=2; ctx.stroke(); ln(fg,2,[[46,48],[60,38]],[[46,56],[46,76]],[[30,76],[62,76]]); ctx.fillStyle='#5b6675'; ctx.fillRect(88,6,14,8); ctx.fillStyle='#1f6feb'; ctx.fillRect(76,8,10,4); ctx.fillRect(104,8,10,4); ctx.setLineDash([3,3]); ln('#c0392b',1.5,[[92,16],[62,38]]); ctx.setLineDash([]); },
+  remote(fg){ ctx.save(); ctx.translate(30,46); ctx.rotate(-0.35); rr(-12,-30,24,62,6,'#2b3440',fg); ctx.fillStyle='#d62828'; ctx.beginPath(); ctx.arc(0,-20,3.5,0,7); ctx.fill(); ctx.fillStyle='#aab4bf'; for (let r=0;r<3;r++) for (let c=0;c<2;c++) ctx.fillRect(-7+c*9,-8+r*9,5,5); ctx.restore(); ctx.setLineDash([4,4]); ln('#d35400',2,[[44,20],[104,6]],[[46,24],[108,24]]); ctx.setLineDash([]); rr(100,30,14,22,2,'#2b3440'); },
+  alarm(fg){ rr(10,8,30,22,4,'#e8ecf0',fg); ctx.fillStyle='#d62828'; ctx.beginPath(); ctx.arc(32,19,3,0,7); ctx.fill(); ctx.strokeStyle='#d35400'; ctx.globalAlpha=.6; for (const a of [0.35,0.65,0.95]){ ctx.beginPath(); ctx.moveTo(26,30); ctx.lineTo(26+90*Math.cos(a),30+90*Math.sin(a)); ctx.stroke(); } ctx.globalAlpha=1; person(88,40,0.8,fg); },
+  thermal(){ const g=ctx.createRadialGradient(60,40,4,60,40,40); g.addColorStop(0,'#fff176'); g.addColorStop(.35,'#ff7043'); g.addColorStop(.7,'#8e24aa'); g.addColorStop(1,'#1a237e'); rr(20,4,80,72,6,'#1a237e'); ctx.save(); ctx.beginPath(); ctx.roundRect(20,4,80,72,6); ctx.clip(); ctx.fillStyle=g; ctx.beginPath(); ctx.arc(60,24,12,0,7); ctx.fill(); ctx.beginPath(); ctx.roundRect(42,38,36,44,10); ctx.fill(); ctx.restore(); },
+  camera(fg){ rr(18,22,84,48,6,'#2b3440',fg); ctx.fillStyle='#2b3440'; ctx.fillRect(40,14,24,10); ctx.fillStyle='#7fb3ff'; ctx.beginPath(); ctx.arc(60,46,16,0,7); ctx.fill(); ctx.strokeStyle='#dfe4ea'; ctx.lineWidth=3; ctx.stroke(); ctx.lineWidth=1; ctx.fillStyle='#fdd835'; ctx.fillRect(86,28,10,6); },
+  fibre(fg){ ctx.strokeStyle='#9aa5b1'; ctx.lineWidth=12; ctx.beginPath(); ctx.moveTo(6,60); ctx.bezierCurveTo(40,60,50,16,114,20); ctx.stroke(); ctx.strokeStyle='#e8f4ff'; ctx.lineWidth=6; ctx.stroke(); ctx.lineWidth=2; ctx.strokeStyle='#fdd835'; ctx.beginPath(); ctx.moveTo(6,60); ctx.lineTo(24,56); ctx.lineTo(40,62); ctx.lineTo(52,44); ctx.lineTo(62,34); ctx.lineTo(80,24); ctx.lineTo(98,20); ctx.lineTo(114,20); ctx.stroke(); ctx.fillStyle='#fdd835'; ctx.beginPath(); ctx.arc(114,20,4,0,7); ctx.fill(); ctx.lineWidth=1; },
+  sunbed(fg){ rr(10,56,100,10,3,'#cfd6de',fg); ln(fg,2,[[18,66],[18,76]],[[102,66],[102,76]]); rr(10,14,100,10,3,'#cfd6de',fg); ctx.fillStyle='#b388ff'; ctx.fillRect(14,24,92,4); ctx.strokeStyle='#7b3fe4'; ctx.lineWidth=1.5; for (let x=20;x<104;x+=12){ ctx.beginPath(); ctx.moveTo(x,30); ctx.lineTo(x,50); ctx.stroke(); } ctx.lineWidth=1; },
+  note(fg){ rr(10,22,80,46,4,'#cfe8c8',fg); ctx.fillStyle='#6a9f5e'; ctx.beginPath(); ctx.arc(34,45,10,0,7); ctx.fill(); ctx.fillStyle='#f0f'; ctx.globalAlpha=.85; ctx.shadowColor='#e040fb'; ctx.shadowBlur=8; ctx.fillRect(56,36,24,18); ctx.shadowBlur=0; ctx.globalAlpha=1; rr(86,4,26,12,3,'#3b3f46'); ctx.strokeStyle='#7b3fe4'; ctx.lineWidth=1.5; for (const dx of [-8,0,8]){ ctx.beginPath(); ctx.moveTo(99+dx,16); ctx.lineTo(72+dx,36); ctx.stroke(); } ctx.lineWidth=1; },
+  water(fg){ ctx.fillStyle='#7fb3ff'; ctx.beginPath(); ctx.moveTo(44,14); ctx.bezierCurveTo(30,40,22,52,26,62); ctx.arc(44,60,18,Math.PI,0,true); ctx.bezierCurveTo(66,52,58,40,44,14); ctx.fill(); ctx.strokeStyle=fg; ctx.stroke(); rr(84,6,26,12,3,'#3b3f46'); ctx.strokeStyle='#7b3fe4'; ctx.lineWidth=1.5; for (const dx of [-6,2,10]){ ctx.beginPath(); ctx.moveTo(95+dx,18); ctx.lineTo(62+dx,50); ctx.stroke(); } ctx.lineWidth=2; ctx.strokeStyle='#d62828'; ctx.beginPath(); ctx.moveTo(36,52); ctx.lineTo(48,64); ctx.moveTo(48,52); ctx.lineTo(36,64); ctx.stroke(); ctx.lineWidth=1; },
+  xhand(){ rr(22,2,76,76,4,'#1b2330'); ctx.strokeStyle='#eef3f8'; ctx.lineCap='round'; ctx.lineWidth=5; ctx.beginPath(); ctx.moveTo(52,76); ctx.lineTo(52,52); ctx.moveTo(68,76); ctx.lineTo(68,52); ctx.stroke(); ctx.lineWidth=4; for (const [x,top] of [[44,14],[54,8],[64,10],[74,16]]){ ctx.beginPath(); ctx.moveTo(x+ (x-60)*0.2,50); ctx.lineTo(x,top); ctx.stroke(); } ctx.beginPath(); ctx.moveTo(48,52); ctx.lineTo(32,34); ctx.stroke(); ctx.lineCap='butt'; ctx.lineWidth=1; },
+  scanner(fg){ rr(6,58,108,8,2,'#5b6675'); ctx.strokeStyle=fg; ctx.lineWidth=3; ctx.strokeRect(36,10,48,48); ctx.lineWidth=1; rr(46,40,28,18,3,'#8a6a3a',fg); ctx.fillStyle='#1f6feb'; ctx.globalAlpha=.35; ctx.fillRect(38,12,44,46); ctx.globalAlpha=1; rr(90,16,26,20,2,'#1b2330'); ctx.fillStyle='#eef3f8'; ctx.fillRect(96,22,14,8); },
+  weld(fg){ ctx.fillStyle='#9aa5b1'; ctx.fillRect(6,30,108,22); ctx.strokeStyle=fg; ctx.strokeRect(6,30,108,22); ctx.fillStyle='#6b7480'; ctx.fillRect(56,30,8,22); ctx.strokeStyle='#d62828'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(58,32); ctx.lineTo(62,38); ctx.lineTo(57,44); ctx.lineTo(61,50); ctx.stroke(); ctx.lineWidth=1; ctx.setLineDash([4,3]); ln('#1f6feb',1.5,[[60,4],[60,28]],[[50,6],[56,28]],[[70,6],[64,28]]); ctx.setLineDash([]); rr(30,58,60,16,3,'#1b2330'); ctx.fillStyle='#eef3f8'; ctx.fillRect(56,62,8,8); },
+  food(fg){ ctx.fillStyle='#d62828'; ctx.beginPath(); ctx.arc(40,52,14,0,7); ctx.fill(); ctx.fillStyle='#fb8c00'; ctx.beginPath(); ctx.arc(66,54,12,0,7); ctx.fill(); ctx.fillStyle='#43a047'; ctx.fillRect(38,34,3,8); rr(18,66,74,6,2,'#9aa5b1'); rr(90,4,24,14,3,'#3a4250'); ctx.fillStyle='#fdd835'; ctx.font='bold 11px sans-serif'; ctx.textAlign='center'; ctx.fillText('γ',102,15); ctx.strokeStyle='#3a4250'; ctx.lineWidth=1.5; for (const [x,y] of [[44,38],[64,40]]){ ctx.beginPath(); ctx.moveTo(100,18); ctx.lineTo(x,y); ctx.stroke(); } ctx.lineWidth=1; },
+  detect(fg){ person(60,40,1.05,fg,'#b8c2cc'); ctx.fillStyle='#d62828'; ctx.shadowColor='#ff5252'; ctx.shadowBlur=10; ctx.beginPath(); ctx.arc(64,40,5,0,7); ctx.fill(); ctx.shadowBlur=0; rr(4,10,14,60,3,'#3a4250'); rr(102,10,14,60,3,'#3a4250'); },
+  therapy(fg){ person(60,46,0.95,fg,'#b8c2cc'); ctx.fillStyle='#d62828'; ctx.beginPath(); ctx.arc(60,44,5,0,7); ctx.fill(); ctx.strokeStyle='#3a4250'; ctx.lineWidth=2; for (const [x,y] of [[14,8],[60,2],[106,8]]){ ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(60,44); ctx.stroke(); rr(x-7,y-4,14,8,2,'#3a4250'); } ctx.lineWidth=1; },
+  haz_low(){ ctx.fillStyle='#2e9e5b'; ctx.beginPath(); ctx.arc(60,40,26,0,7); ctx.fill(); ctx.strokeStyle='#fff'; ctx.lineWidth=5; ctx.beginPath(); ctx.moveTo(47,40); ctx.lineTo(56,50); ctx.lineTo(74,30); ctx.stroke(); ctx.lineWidth=1; },
+  haz_heat(fg){ person(42,42,0.85,fg,'#f2c6a0'); ctx.fillStyle='#e08a00'; for (const [x,y,s] of [[86,46,1],[100,38,.7]]){ ctx.beginPath(); ctx.moveTo(x,y-22*s); ctx.bezierCurveTo(x+14*s,y-6*s,x+12*s,y+12*s,x,y+12*s); ctx.bezierCurveTo(x-12*s,y+12*s,x-14*s,y-6*s,x,y-22*s); ctx.fill(); } },
+  haz_bright(fg){ ctx.fillStyle='#fff'; ctx.beginPath(); ctx.ellipse(70,42,30,16,0,0,7); ctx.fill(); ctx.strokeStyle=fg; ctx.lineWidth=2; ctx.stroke(); ctx.fillStyle='#5d4037'; ctx.beginPath(); ctx.arc(70,42,10,0,7); ctx.fill(); ctx.fillStyle='#000'; ctx.beginPath(); ctx.arc(70,42,4,0,7); ctx.fill(); ctx.fillStyle='#fdd835'; ctx.beginPath(); ctx.arc(14,18,9,0,7); ctx.fill(); ln('#e0b000',2,[[22,22],[48,36]],[[22,16],[50,30]]); ctx.lineWidth=1; },
+  haz_ion(fg){ ctx.fillStyle='#f8d7da'; ctx.beginPath(); ctx.ellipse(64,42,40,28,0,0,7); ctx.fill(); ctx.strokeStyle=fg; ctx.lineWidth=1.5; ctx.stroke(); ctx.fillStyle='#e8a0a8'; ctx.beginPath(); ctx.arc(64,42,12,0,7); ctx.fill(); ctx.strokeStyle='#d62828'; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(4,14); ctx.lineTo(30,28); ctx.lineTo(24,34); ctx.lineTo(62,44); ctx.stroke(); ctx.lineWidth=2; ctx.strokeStyle=fg; ctx.beginPath(); ctx.moveTo(58,36); ctx.lineTo(66,48); ctx.moveTo(66,36); ctx.lineTo(58,48); ctx.stroke(); ctx.lineWidth=1; },
+};
+function ln(col,w,...segs){ ctx.strokeStyle=col; ctx.lineWidth=w; ctx.beginPath(); segs.forEach(([a,b])=>{ ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); }); ctx.stroke(); ctx.lineWidth=1; }
+function arcs(x,y,rs,col,right){ ctx.strokeStyle=col; ctx.lineWidth=1.5; rs.forEach(r=>{ ctx.beginPath(); if (right) ctx.arc(x,y,r,-0.7,0.7); else { ctx.arc(x,y,r,-0.6,0.6); ctx.moveTo(x-r*Math.cos(0.6),y-r*Math.sin(0.6)); ctx.arc(x,y,r,Math.PI+0.6,Math.PI-0.6,true); } ctx.stroke(); }); ctx.lineWidth=1; }
+function person(x,y,s,fg,fill){ ctx.fillStyle=fill||fg; ctx.beginPath(); ctx.arc(x,y-24*s,8*s,0,7); ctx.fill(); ctx.beginPath(); ctx.roundRect(x-12*s,y-14*s,24*s,40*s,8*s); ctx.fill(); if (fill){ ctx.strokeStyle=fg; ctx.lineWidth=1; ctx.stroke(); } }
+function icon(name,x,y,s){ const f=ICON[name]; if (!f) return; ctx.save(); ctx.translate(x,y); ctx.scale(s,s); f(css('--fg')); ctx.restore(); }
+
+// ------------------------------------------------------------- Spectrum mode
+const SX=40, SW=820, SEG=SW/7;
+const pos=()=>+$('pos').value;
+const bandIdx=()=>Math.min(6,Math.max(0,Math.round(pos())));
+const lamPx=p=>250*Math.pow(0.6,p)+12;   // on-screen wavelength: shrinks along the spectrum (a picture, not to scale)
+const CREST=70;                          // crest speed on screen, px/s: the same for every region
+function strip(y,h,showNames,sel,hover){
+  BANDS.forEach((b,i)=>{ ctx.globalAlpha=.9; bandFill(i,SX+i*SEG,y,SEG,h); ctx.globalAlpha=1;
+    font(14,'600'); ctx.shadowColor='rgba(0,0,0,.55)'; ctx.shadowBlur=3; txt(showNames?b.short:'?', SX+i*SEG+SEG/2, y+h/2+5, '#fff','center'); ctx.shadowBlur=0; });
+  ctx.strokeStyle=css('--panel'); ctx.lineWidth=1; for (let i=1;i<7;i++){ ctx.beginPath(); ctx.moveTo(SX+i*SEG,y); ctx.lineTo(SX+i*SEG,y+h); ctx.stroke(); }
+  if (hover>=0){ ctx.strokeStyle=css('--muted'); ctx.lineWidth=2; ctx.strokeRect(SX+hover*SEG+2,y+2,SEG-4,h-4); }
+  if (sel>=0){ ctx.strokeStyle=css('--fg'); ctx.lineWidth=3.5; ctx.strokeRect(SX+sel*SEG+1.5,y+1.5,SEG-3,h-3); }
+  ctx.lineWidth=1;
 }
+function trends(y, freqFirst){
+  const fg=css('--fg'), muted=css('--muted');
+  font(13,'600');
+  if (!freqFirst){
+    txt('longer wavelength, lower frequency, less energy', SX, y, fg);
+    txt('shorter wavelength, higher frequency, more energy', SX+SW, y, fg, 'right');
+  } else { txt('higher frequency, shorter wavelength', SX, y, fg); txt('lower frequency, longer wavelength', SX+SW, y, fg, 'right'); }
+  arrow(SX+300,y+12,SX,y+12,muted,1.5); arrow(SX+SW-300,y+12,SX+SW,y+12,muted,1.5);
+}
+function drawSpec(){
+  const fg=css('--fg'), muted=css('--muted'), line=css('--line'), warn=css('--warn');
+  const i=bandIdx(), b=BANDS[i], p=pos(), names=$('names').checked;
+  if (layer('trends')) trends(20,false);
+  strip(48,58,names,i,-1);
+  if (layer('scale')){ font(13,'500','IBM Plex Mono'); ctx.fillStyle=muted;
+    ['10 cm','1 mm','700 nm','400 nm','10 nm','0.01 nm'].forEach((l,k)=>{ const x=SX+(k+1)*SEG; ctx.fillRect(x-0.5,106,1,7); txt(l,x,127,muted,'center'); });
+    font(13); txt('wavelength:', SX, 127, muted); }
+  if (layer('hazband')){ const yb=140; font(13,'600');
+    const br=(a,z,label,col)=>{ const x0=SX+a*SEG+6, x1=SX+(z+1)*SEG-6; ctx.strokeStyle=col; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(x0,yb-6); ctx.lineTo(x0,yb); ctx.lineTo(x1,yb); ctx.lineTo(x1,yb-6); ctx.stroke(); ctx.lineWidth=1; txt(label,(x0+x1)/2,yb+16,col,'center'); };
+    br(1,2,'heating effect','#e08a00'); br(4,6,'ionising: can damage cells', '#d62828'); }
+  // the wave: transverse, its wavelength shrinks from radio to gamma; the crests move at the same speed for every region
+  const wy=232, wx0=SX, wx1=600, lam=lamPx(p);
+  if (layer('wave')){
+    font(13,'600'); txt((names?b.name:'This region')+': a transverse wave, speed 3 × 10⁸ m/s', wx0, 176, fg);
+    font(13); txt('(wavelength not to scale)', wx1, 176, muted, 'right');
+    ctx.strokeStyle=line; ctx.setLineDash([3,3]); ctx.beginPath(); ctx.moveTo(wx0,wy); ctx.lineTo(wx1,wy); ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle=b.col==='#3a4250'?fg:b.col; ctx.lineWidth=3; ctx.beginPath();
+    for (let x=wx0;x<=wx1;x+=1.5){ const y=wy-34*Math.sin(2*Math.PI*(x-wx0-CREST*t)/lam); x===wx0?ctx.moveTo(x,y):ctx.lineTo(x,y); } ctx.stroke(); ctx.lineWidth=1;
+    if (layer('lambda')){ // bracket between two neighbouring crests
+      let cx=wx0+((CREST*t+lam/4)%lam); while (cx<wx0+20) cx+=lam;
+      if (cx+lam<=wx1 || lam>200){ const xa=cx, xb=Math.min(cx+lam,wx1); const yb=wy+46;
+        ctx.strokeStyle=fg; ctx.lineWidth=1.5; ctx.beginPath(); ctx.moveTo(xa,yb); ctx.lineTo(xb,yb); ctx.moveTo(xa,yb-5); ctx.lineTo(xa,yb+5); ctx.moveTo(xb,yb-5); ctx.lineTo(xb,yb+5); ctx.stroke(); ctx.lineWidth=1;
+        font(14,'600','IBM Plex Mono'); txt('λ',(xa+xb)/2,yb+18,fg,'center'); } }
+  }
+  if (layer('meters')){ const mx=630, mw=230; font(13,'600');
+    txt('frequency', mx, 182, fg); rr(mx,188,mw,14,4,css('--bg')); rr(mx,188,mw*(i+1)/7,14,4,css('--accent'));
+    txt('energy carried', mx, 224, fg); rr(mx,230,mw,14,4,css('--bg'));
+    const g=ctx.createLinearGradient(mx,0,mx+mw,0); g.addColorStop(0,'#2e9e5b'); g.addColorStop(.5,'#e0a800'); g.addColorStop(1,'#d62828'); ctx.fillStyle=g; ctx.beginPath(); ctx.roundRect(mx,230,mw*(i+1)/7,14,4); ctx.fill();
+    const [hn,hc]=HAZ[b.haz[0]]; txt('hazard:', mx, 274, fg); rr(mx+60,260,ctx.measureText(hn).width+18,20,10,hc); txt(hn, mx+69, 275, '#fff');
+  }
+  // pictures of the uses and the hazard
+  if (layer('uses')){ const ty=316, th=200, tw=194, gap=14;
+    font(13,'600'); txt('Uses', SX, ty-6, fg);
+    b.uses.forEach(([label,ic],k)=>{ const x=SX+k*(tw+gap); rr(x,ty,tw,th-14,8,css('--tile'),line); icon(ic,x+(tw-144)/2,ty+8,1.2); font(13); wrap(label,x+tw/2,ty+124,tw-16,16,fg); });
+    const hx=SX+3*(tw+gap), hw=SW-3*(tw+gap); const [hn,hc]=HAZ[b.haz[0]];
+    rr(hx,ty,hw,th-14,8,css('--tile'),hc); font(13,'600'); txt('Hazard: '+hn.toLowerCase(), hx+10, ty+20, hc);
+    icon('haz_'+b.haz[0], hx+(hw-96)/2, ty+28, 0.8); font(13); wrap(b.haz[1], hx+hw/2, ty+112+12, hw-16, 16, fg);
+  }
+  // panel card
+  const html=`<h2>${names?b.name:'Region ?'}</h2><div class="k">wavelength ${b.lam}</div><div class="k">transverse · speed in a vacuum 3 × 10⁸ m/s</div><b style="display:block;margin-top:8px">Typical uses</b><ul>${b.uses.map(u=>'<li>'+u[0]+'</li>').join('')}</ul><div class="haz"><b>Hazard:</b> ${b.haz[1]}</div>`;
+  if ($('card').dataset.h!==html){ $('card').innerHTML=html; $('card').dataset.h=html; }
+}
+
+// ------------------------------------------------------------- Speed race mode
+const RX0=150, RX1=735, RV=150, RACE_END=(RX1-RX0)/RV+6; let rt=0, raceRun=true;
+const raceLam=i=>lamPx(i)*0.62+6;      // shorter wavelengths for the narrow lanes, same order
+function drawRace(){
+  const fg=css('--fg'), muted=css('--muted'), line=css('--line');
+  const top=58, lh=56, front=Math.min(RX1, RX0+RV*rt), arrived=RX0+RV*rt>=RX1;
+  if (layer('text')){ font(14,'600');
+    txt(arrived?'They all arrive together. Every EM wave travels at the same speed in a vacuum: 3 × 10⁸ m/s.':'Seven EM waves leave the source together and race across a vacuum…', SX, 26, arrived?css('--ok'):fg); }
+  // source and finish
+  rr(RX0-14,top-6,12,7*lh+4,3,muted); font(13,'600'); txt('source',RX0-8,top+7*lh+18,muted,'center');
+  ctx.strokeStyle=fg; ctx.lineWidth=2; ctx.setLineDash([6,4]); ctx.beginPath(); ctx.moveTo(RX1,top-8); ctx.lineTo(RX1,top+7*lh); ctx.stroke(); ctx.setLineDash([]); ctx.lineWidth=1;
+  txt('finish',RX1,top+7*lh+18,fg,'center');
+  if (layer('counters')){ font(13,'600'); txt('crests arriving',RX1+16,top-14,fg); }
+  BANDS.forEach((b,i)=>{ const y=top+i*lh+lh/2-4, lam=raceLam(i), col=b.col==='#3a4250'?fg:b.col;
+    font(13,'600'); txt(b.name, RX0-22, y+5, col, 'right');
+    ctx.strokeStyle=line; ctx.beginPath(); ctx.moveTo(RX0,y); ctx.lineTo(RX1,y); ctx.stroke();
+    if (front>RX0){ ctx.strokeStyle=col; ctx.lineWidth=2.2; ctx.beginPath();
+      const head=RX0+RV*rt; for (let x=RX0;x<=front;x+=1.5){ const yy=y-15*Math.sin(2*Math.PI*(head-x)/lam); x===RX0?ctx.moveTo(x,yy):ctx.lineTo(x,yy); } ctx.stroke(); ctx.lineWidth=1;
+      if (!arrived){ ctx.fillStyle=col; ctx.beginPath(); ctx.arc(front,y,5,0,7); ctx.fill(); } }
+    if (layer('counters')){ // crests that have crossed the finish line
+      const past=RV*rt-(RX1-RX0), n=past>0?Math.floor(past/lam+0.75):0;
+      const fl=raceRun && past>0 && ((past/lam+0.75)%1)<0.18;
+      rr(RX1+16,y-14,56,28,6,fl?col:css('--tile'),line); font(15,'600','IBM Plex Mono'); txt(String(n),RX1+44,y+6,fl?'#fff':fg,'center');
+      const bw=Math.min(70,n*1.5); if (bw>0) rr(RX1+78,y-5,bw,10,3,col); }
+  });
+  if (layer('text')){ font(13); txt(rt>=RACE_END?'Race over. Shorter wavelength, more crests each second: higher frequency. Press Restart race to go again.':'Same speed, but the shorter the wavelength, the more crests arrive each second: the higher the frequency.', SX, top+7*lh+44, muted); }
+}
+
+// ------------------------------------------------------------- Order game
+const OY=150, OH=70, TRAY=320, TW=110, TH=52;
+let tiles=[], slots=Array(7).fill(-1), grabbed=-1, gx=0, gy=0, picked=-1, checked=false;
+function trayPos(k){ return [SX+8+k*(SW/7), TRAY]; }
+function newOrder(){ const idx=[0,1,2,3,4,5,6]; do { for (let k=6;k>0;k--){ const j=Math.floor(Math.random()*(k+1)); [idx[k],idx[j]]=[idx[j],idx[k]]; } } while (idx.every((v,k)=>v===k)); tiles=idx.map((band,k)=>({band,home:k,slot:-1})); slots=Array(7).fill(-1); checked=false; picked=-1; grabbed=-1; orderScore(); }
+const correctBand=s=>$('orderBy').value==='lam'?s:6-s;
+function orderScore(){ const placed=slots.filter(v=>v>=0).length; let s=placed+' / 7 placed';
+  if (checked){ const ok=slots.filter((v,s2)=>v>=0 && tiles[v].band===correctBand(s2)).length; s=ok+' / 7 correct'; } $('orderScore').textContent=s; }
+function tileRect(k){ const tl=tiles[k]; if (k===grabbed) return [gx-TW/2,gy-TH/2]; if (tl.slot>=0) return [SX+tl.slot*SEG+(SEG-TW)/2, OY+(OH-TH)/2]; return trayPos(tl.home); }
+function drawOrder(){
+  const fg=css('--fg'), muted=css('--muted'), line=css('--line'), acc=css('--accent');
+  const lamFirst=$('orderBy').value==='lam';
+  font(15,'600'); txt(lamFirst?'Longest wavelength on the left, shortest on the right.':'Highest frequency on the left, lowest on the right.', SX, 30, fg);
+  if (layer('trends')) trends(70, !lamFirst);
+  for (let s=0;s<7;s++){ const x=SX+s*SEG; ctx.setLineDash([5,4]); rr(x+3,OY,SEG-6,OH,8,null,line); ctx.setLineDash([]); font(13); txt(String(s+1), x+10, OY+OH+18, muted); }
+  font(13); txt('Drag each region into a box. Tap a tile, then a box, also works.', SX, TRAY-14, muted);
+  ctx.setLineDash([5,4]); rr(SX,TRAY-4,SW,TH+8,10,null,line); ctx.setLineDash([]);
+  const order=tiles.map((_,k)=>k).filter(k=>k!==grabbed).concat(grabbed>=0?[grabbed]:[]);
+  order.forEach(k=>{ const [x,y]=tileRect(k), tl=tiles[k];
+    let border=k===picked?acc:line, fill=css('--tile');
+    if (checked && tl.slot>=0){ const ok=tl.band===correctBand(tl.slot); border=ok?css('--ok'):'#d62828'; }
+    ctx.lineWidth=k===picked||checked&&tl.slot>=0?3:1.5; rr(x,y,TW,TH,8,fill,border); ctx.lineWidth=1;
+    font(14,'600'); txt(BANDS[tl.band].name, x+TW/2, y+TH/2+5, fg, 'center');
+    if (checked && tl.slot>=0){ const ok=tl.band===correctBand(tl.slot); font(15,'700'); txt(ok?'✓':'✗', x+TW-8, y+16, ok?css('--ok'):'#d62828', 'right'); } });
+  if (checked){ const ok=slots.filter((v,s)=>v>=0 && tiles[v].band===correctBand(s)).length;
+    font(15,'600');
+    if (ok===7){ txt('All seven in the right order. Well done!', SX, 430, css('--ok')); strip(450,46,true,-1,-1); }
+    else { const n=slots.filter(v=>v>=0).length; txt(n<7?`Place all seven tiles, then check again. ${ok} placed correctly so far.`:`${ok} of 7 correct. Move the tiles with a red cross and check again.`, SX, 430, '#d62828');
+      font(13); txt('Hint: visible light sits between infrared and ultraviolet.', SX, 456, muted); } }
+}
+function slotAt(x,y){ if (y<OY-20||y>OY+OH+20||x<SX||x>SX+SW) return -1; return Math.floor((x-SX)/SEG); }
+function tileAt(x,y){ for (let k=tiles.length-1;k>=0;k--){ const [tx,ty]=tileRect(k); if (x>=tx&&x<=tx+TW&&y>=ty&&y<=ty+TH) return k; } return -1; }
+function place(k,s){ const tl=tiles[k]; if (tl.slot>=0) slots[tl.slot]=-1; if (s>=0){ const other=slots[s]; if (other>=0 && other!==k){ tiles[other].slot=tl.slot; if (tl.slot>=0) slots[tl.slot]=other; } slots[s]=k; } tl.slot=s; checked=false; orderScore(); }
+
+// ------------------------------------------------------------- Which region? game
+const POOL=[]; BANDS.forEach((b,i)=>{ b.uses.forEach(([label,ic])=>POOL.push({ans:i,kind:'Use',label,ic})); });
+POOL.push({ans:1,kind:'Hazard',label:'absorbed by water in body cells, heating the tissue from inside',ic:'haz_heat'});
+POOL.push({ans:4,kind:'Hazard',label:'causes sunburn and can lead to skin cancer',ic:'haz_ion'});
+POOL.push({ans:2,kind:'Hazard',label:'felt as heat on the skin; too much can burn',ic:'haz_heat'});
+let q=null, answered=-1, score=0, tries=0, hoverBand=-1, lastQ=-1;
+function nextQ(){ let k; do { k=Math.floor(Math.random()*POOL.length); } while (k===lastQ && POOL.length>1); lastQ=k; q=POOL[k]; answered=-1; }
+function drawUses(){
+  const fg=css('--fg'), muted=css('--muted'), line=css('--line');
+  if (layer('text')){ font(15,'600'); txt('Which region of the spectrum is this? Click its band.', SX, 30, fg); }
+  strip(48,58,true,answered>=0?q.ans:-1,answered<0?hoverBand:-1);
+  if (answered>=0 && answered!==q.ans){ ctx.strokeStyle='#d62828'; ctx.lineWidth=3.5; ctx.setLineDash([6,4]); ctx.strokeRect(SX+answered*SEG+1.5,49.5,SEG-3,55); ctx.setLineDash([]); ctx.lineWidth=1; }
+  const cx=W/2, cw=420, cy=136, ch=300; rr(cx-cw/2,cy,cw,ch,12,css('--tile'),q.kind==='Hazard'?HAZ.ion[1]:line);
+  font(13,'600'); txt(q.kind.toUpperCase(), cx-cw/2+14, cy+22, q.kind==='Hazard'?'#d62828':muted);
+  icon(q.ic, cx-132, cy+34, 2.2);
+  font(17,'600'); wrap(q.label.charAt(0).toUpperCase()+q.label.slice(1), cx, cy+236, cw-40, 22, fg);
+  if (answered>=0){ const ok=answered===q.ans; font(15,'600');
+    txt(ok?`Correct: ${BANDS[q.ans].name}.`:`Not ${BANDS[answered].name}. It is ${BANDS[q.ans].name}.`, cx, cy+ch+30, ok?css('--ok'):'#d62828', 'center');
+    if (layer('text')){ font(13); txt('Press Next picture for another one.', cx, cy+ch+52, muted, 'center'); } }
+}
+
+// ------------------------------------------------------------- notice, loop, input
+function notice(){
+  const n={
+    spec:'<b>What to notice.</b> Slide from radio to gamma. Every region is a transverse wave and moves at the same speed; only the wavelength and frequency change. The wavelength gets shorter, the frequency gets higher, and the energy carried rises, so the ionising end (UV, X-rays, gamma) is the harmful end.',
+    race:'<b>What to notice.</b> The fronts stay level the whole way: in a vacuum every EM wave travels at 3 × 10⁸ m/s. At the finish, the gamma counter climbs fastest because its crests are closest together: shorter wavelength, higher frequency.',
+    order:'<b>What to notice.</b> The order is the same whether you sort by wavelength or by frequency, just reversed: the longest wavelength always has the lowest frequency.',
+    uses:'<b>What to notice.</b> Each region has its own uses. Use the order to help: heating hazards come from microwaves and infrared, ionising hazards from UV, X-rays and gamma rays.',
+  }[mode];
+  if ($('notice').innerHTML!==n) $('notice').innerHTML=n;
+}
+function draw(){ ctx.clearRect(0,0,W,H); if (mode==='spec') drawSpec(); else if (mode==='race') drawRace(); else if (mode==='order') drawOrder(); else drawUses(); notice(); }
 let last=performance.now();
-function frame(now){ const dt=Math.min(0.05,(now-last)/1000); last=now; t+=dt; draw(); requestAnimationFrame(frame); }
-cv.addEventListener('click',e=>{ const r=cv.getBoundingClientRect(); const x=(e.clientX-r.left)*cv.width/r.width, y=(e.clientY-r.top)*cv.height/r.height; if (y>60&&y<130&&x>40&&x<cv.width-40){ $('pos').value=Math.min(6,Math.floor((x-40)/((cv.width-80)/7))); } });
-$('shuffle').addEventListener('click',()=>{ $('pos').value=Math.floor(Math.random()*7); });
+function frame(now){ const dt=Math.min(0.05,(now-last)/1000); last=now; t+=dt; if (mode==='race' && raceRun){ rt+=dt*($('slow').checked?0.35:1); if (rt>=RACE_END){ rt=RACE_END; raceRun=false; $('play').textContent='Play'; } } draw(); requestAnimationFrame(frame); }
+const ptr=e=>{ const r=cv.getBoundingClientRect(); return [(e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height]; };
+const bandAtStrip=(x,y)=>(y>=48&&y<=106&&x>=SX&&x<SX+SW)?Math.floor((x-SX)/SEG):-1;
+cv.addEventListener('pointerdown',e=>{ const [x,y]=ptr(e);
+  if (mode==='spec'){ const i=bandAtStrip(x,y); if (i>=0){ $('pos').value=i; $('pos').dispatchEvent(new Event('input',{bubbles:true})); } }
+  else if (mode==='uses'){ const i=bandAtStrip(x,y); if (i>=0 && answered<0){ answered=i; tries++; if (i===q.ans) score++; $('useScore').textContent=`Score ${score} / ${tries}`; } }
+  else if (mode==='order'){ const k=tileAt(x,y);
+    if (k>=0){ grabbed=k; gx=x; gy=y; cv.setPointerCapture(e.pointerId); grabbed0=[x,y]; }
+    else if (picked>=0){ const s=slotAt(x,y); if (s>=0){ place(picked,s); picked=-1; } else if (y>TRAY-10&&y<TRAY+TH+10){ place(picked,-1); picked=-1; } } }
+});
+let grabbed0=null;
+cv.addEventListener('pointermove',e=>{ const [x,y]=ptr(e); if (mode==='order' && grabbed>=0){ gx=x; gy=y; } if (mode==='uses') hoverBand=bandAtStrip(x,y); });
+function drop(e){ if (grabbed<0) return; const [x,y]=ptr(e), k=grabbed; grabbed=-1;
+  const moved=grabbed0 && Math.hypot(x-grabbed0[0],y-grabbed0[1])>8;
+  if (!moved){ picked=picked===k?-1:k; return; }   // a tap picks the tile up
+  const s=slotAt(x,y); place(k, s>=0?s:-1); picked=-1; }
+cv.addEventListener('pointerup',drop); cv.addEventListener('pointercancel',()=>{ grabbed=-1; });
+
+const seg=(id,fn)=>$(id).addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; [...$(id).children].forEach(x=>x.setAttribute('aria-pressed',x===b)); fn(b.dataset.v); });
+seg('modeSeg',v=>{ mode=v; for (const [k,id] of [['spec','specCtl'],['race','raceCtl'],['order','orderCtl'],['uses','usesCtl']]) $(id).classList.toggle('hide',mode!==k);
+  if (mode==='race'){ rt=0; raceRun=true; $('play').textContent='Pause'; } if (mode==='uses' && !q) nextQ(); });
+$('play').addEventListener('click',()=>{ if (rt>=RACE_END) rt=0; raceRun=!raceRun; $('play').textContent=raceRun?'Pause':'Play'; });
+$('reset').addEventListener('click',()=>{ rt=0; raceRun=true; $('play').textContent='Pause'; });
+$('check').addEventListener('click',()=>{ checked=true; picked=-1; orderScore(); });
+$('newOrder').addEventListener('click',newOrder);
+$('orderBy').addEventListener('change',()=>{ checked=false; orderScore(); });
+$('next').addEventListener('click',nextQ);
+newOrder(); nextQ();
 requestAnimationFrame(frame);
 })();
 </script>
