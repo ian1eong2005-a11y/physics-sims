@@ -3,7 +3,7 @@
 
 <header>
   <h1>Measuring Lab</h1>
-  <span class="lo">5086 · 1a–1e · prefixes, orders of magnitude, reading instruments, choosing an instrument</span>
+  <span class="lo">5086 · 1a–1e · orders of magnitude, prefixes, reading a metre rule, choosing an instrument</span>
 </header>
 
 <div class="wrap">
@@ -21,27 +21,46 @@
       </div>
     </div>
 
-    <div id="scaleCtl">
+    <div id="scaleCtl" style="display:flex;flex-direction:column;gap:14px">
       <div class="ctl">
-        <div class="row"><label for="exp">Size (powers of ten)</label><span class="val" id="expV">1 m</span></div>
-        <input type="range" id="exp" min="-10" max="7" step="0.05" value="0">
+        <span class="lbl">View</span>
+        <div class="seg three" id="viewSeg">
+          <button data-v="key" aria-pressed="true">Key four</button><button data-v="explore" aria-pressed="false">Explore</button><button data-v="predict" aria-pressed="false">Predict</button>
+        </div>
       </div>
-      <div class="read" data-layer="readout">
-        <div><small>Standard form</small><span id="rStd">–</span></div>
-        <div><small>With prefix</small><span id="rPre">–</span></div>
+      <div id="keyCtl">
+        <div class="fb">The four sizes to know: the radius of an atom, a metre rule, a person and the radius of the Earth.</div>
       </div>
-      <div class="ctl">
-        <label class="check"><input type="checkbox" id="showPrefix" checked> Show prefix names on the ladder</label>
+      <div id="exploreCtl" class="hide" style="display:flex;flex-direction:column;gap:14px">
+        <div class="ctl">
+          <div class="row"><label for="exp">Size (powers of ten)</label><span class="val" id="expV">1 m</span></div>
+          <input type="range" id="exp" min="-11" max="8" step="0.05" value="0">
+        </div>
+        <div class="read" data-layer="readout">
+          <div><small>Standard form</small><span id="rStd">–</span></div>
+          <div><small>With prefix</small><span id="rPre">–</span></div>
+        </div>
+        <div class="ctl">
+          <label class="check"><input type="checkbox" id="showPrefix" checked> Show prefix names on the ladder</label>
+        </div>
+      </div>
+      <div id="predictCtl" class="hide" style="display:flex;flex-direction:column;gap:14px">
+        <div class="ctl">
+          <div class="row"><label for="guess">My guess (or click the ladder)</label><span class="val" id="guessV">1 m</span></div>
+          <input type="range" id="guess" min="-11" max="8" step="1" value="0">
+        </div>
+        <div class="buttons"><button class="btn primary" id="lockIn">Check</button><button class="btn" id="nextObj">Next object</button></div>
+        <div class="fb" id="pfb">Where does it go? Set your guess, then press Check.</div>
+        <div class="read">
+          <div><small>Round</small><span id="pRound">1</span></div>
+          <div><small>Stars</small><span id="pScore">0</span></div>
+        </div>
+        <div class="buttons"><button class="btn" id="restart">Start again</button></div>
       </div>
     </div>
 
     <div id="readCtl" class="hide" style="display:flex;flex-direction:column;gap:14px">
-      <div class="ctl">
-        <span class="lbl">Instrument</span>
-        <div class="seg" id="tool">
-          <button data-v="rule" aria-pressed="true">metre rule</button><button data-v="vern" aria-pressed="false">vernier calipers</button>
-        </div>
-      </div>
+      <div class="ctl"><span class="lbl">Instrument: metre rule</span></div>
       <div class="read" data-layer="readout">
         <div><small>Smallest division</small><span id="rPrec">–</span></div>
         <div><small>Range</small><span id="rRange">–</span></div>
@@ -72,12 +91,13 @@
 <script>
 // Show / hide layers (sims/_shared.js)
 window.SIM_LAYERS=[
-  {id:'prefix',label:'Prefix names on the ladder',modes:['scale'],simple:['scale'],input:'showPrefix'},
-  {id:'objects',label:'Small objects along the ladder',modes:['scale']},
-  {id:'size',label:'Size of the object (standard form and prefix)',modes:['scale'],simple:['scale']},
+  {id:'jumps',label:'Key four: the jumps between the sizes',modes:['scale'],simple:['scale']},
+  {id:'prefix',label:'Explore: prefix names on the ladder',modes:['scale'],input:'showPrefix'},
+  {id:'objects',label:'Explore: other objects along the ladder',modes:['scale']},
+  {id:'size',label:'Explore: size of the nearest object',modes:['scale']},
   {id:'readout',label:'Readout box',modes:['scale','read']},
   {id:'zoom',label:'Magnified view of the scale',modes:['read'],simple:['read']},
-  {id:'names',label:'Names of the parts (scales, jaws…)',modes:['read']},
+  {id:'names',label:'Names of the parts',modes:['read']},
   {id:'labels',label:'"% of reading" and "out of range" labels',modes:['inst'],simple:['inst']},
   {id:'fb',label:'Feedback box',modes:['inst'],simple:['inst']},
   {id:'text',label:'Explanation at the top'},
@@ -89,49 +109,120 @@ const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim
 let mode='scale';
 
 // ---------- Scale of things ----------
+let view='key';
+const LO=-11, HI=8;
+// [size in m, name, icon, key?]
 const OBJECTS=[
-  [1e-10,'atom','⚛'],[1e-9,'small molecule','🧬'],[1e-7,'virus','🦠'],[1e-6,'bacterium','🦠'],[8e-6,'red blood cell','🔴'],
-  [1e-4,'width of a hair','〰'],[5e-4,'grain of sand','⏳'],[4e-3,'ant','🐜'],[2.4e-2,'coin','🪙'],[0.18,'pencil','✏'],
-  [1.7,'person','🧍'],[12,'bus','🚌'],[100,'football field','🏟'],[5e4,'Singapore (east–west)','🏝'],[1.3e7,'Earth (diameter)','🌍']];
+  [1e-10,'atom (radius)','⚛',1],[1e-9,'small molecule','🧬'],[1e-7,'virus','🦠'],[1e-6,'bacterium','🦠'],[8e-6,'red blood cell','🔴'],
+  [1e-4,'width of a hair','〰'],[5e-4,'grain of sand','⏳'],[4e-3,'ant','🐜'],[2e-2,'coin','🪙'],[0.15,'pencil','✏'],
+  [1,'metre rule','📏',1],[1.7,'person','🧍',1],[12,'bus','🚌'],[100,'football field','🏟'],[1e4,'height a plane flies at','✈'],[5e4,'Singapore (east–west)','🏝'],[6.4e6,'Earth (radius)','🌍',1]];
+const KEY=[
+  {v:1e-10, name:'radius of an atom', ic:'⚛', std:'1 × 10⁻¹⁰ m'},
+  {v:1, name:'metre rule', ic:'📏', std:'1 m'},
+  {v:1.7, name:'a person', ic:'🧍', std:'1.7 m'},
+  {v:6.4e6, name:'radius of the Earth', ic:'🌍', std:'6.4 × 10⁶ m'}];
 const PREFIX=[[-9,'nano','n'],[-6,'micro','μ'],[-3,'milli','m'],[-2,'centi','c'],[-1,'deci','d'],[0,'',''],[3,'kilo','k'],[6,'mega','M'],[9,'giga','G'],[12,'tera','T']];
 const SUP={'-':'⁻','0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹'};
 const pow=e=>'10'+String(e).split('').map(c=>SUP[c]).join('');
-function fmtStd(x){ const e=Math.floor(Math.log10(x)+1e-9); const m=x/10**e; return `${m.toFixed(m<9.95?1:0)} × ${pow(e)} m`; }
+const order=v=>Math.round(Math.log10(v));
+function fmtStd(x){ const e=Math.floor(Math.log10(x)+1e-9); const m=x/10**e; if (e===0) return `${+m.toFixed(1)} m`; return `${m.toFixed(m<9.95?1:0)} × ${pow(e)} m`; }
 function fmtPre(x){ const e=Math.log10(x)+1e-9; let best=PREFIX[0]; for (const p of PREFIX){ if (p[0]<=e) best=p; }
   const v=x/10**best[0]; return `${+v.toPrecision(3)} ${best[2]}m`; }
-function drawScale(){
+const LX=50, LW=800, LX_=e=>LX+(e-LO)/(HI-LO)*LW;
+function ladder(ly, big){ const fg=css('--fg'),muted=css('--muted'),line=css('--line');
+  ctx.strokeStyle=fg; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(LX-10,ly); ctx.lineTo(LX+LW+10,ly); ctx.stroke(); ctx.lineWidth=1;
+  ctx.fillStyle=fg; ctx.beginPath(); ctx.moveTo(LX+LW+22,ly); ctx.lineTo(LX+LW+8,ly-7); ctx.lineTo(LX+LW+8,ly+7); ctx.closePath(); ctx.fill();
+  for (let e=LO; e<=HI; e++){ const x=LX_(e); ctx.strokeStyle=e===0?fg:line; ctx.lineWidth=e===0?2:1.5; ctx.beginPath(); ctx.moveTo(x,ly-8); ctx.lineTo(x,ly+8); ctx.stroke(); ctx.lineWidth=1;
+    ctx.fillStyle=e===0?fg:muted; ctx.font=(e===0?'600 ':'')+(big?'14px':'13px')+' IBM Plex Sans, sans-serif'; ctx.textAlign='center'; ctx.fillText(pow(e), x, ly+26); }
+  ctx.fillStyle=muted; ctx.font='13px IBM Plex Sans, sans-serif'; ctx.textAlign='left'; ctx.fillText('size / m', LX-10, ly+46);
+  ctx.textAlign='right'; ctx.fillText('each step: × 10 →', LX+LW+10, ly+46); }
+function arrowArc(x1,x2,y,depth,label,col){ ctx.strokeStyle=col; ctx.fillStyle=col; ctx.lineWidth=2.5; ctx.beginPath(); ctx.moveTo(x1,y); ctx.quadraticCurveTo((x1+x2)/2,y+depth*2,x2-4,y); ctx.stroke(); ctx.lineWidth=1;
+  const a=Math.atan2(-depth*2, (x2-x1)/2); ctx.save(); ctx.translate(x2-4,y); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(-13,-6); ctx.lineTo(-13,6); ctx.closePath(); ctx.fill(); ctx.restore();
+  ctx.font='600 14px IBM Plex Sans, sans-serif'; ctx.textAlign='center'; ctx.fillText(label,(x1+x2)/2,y+depth+20); }
+function drawKey(){
+  const W=cv.width, fg=css('--fg'),muted=css('--muted'),acc=css('--accent'),panel=css('--panel'),line=css('--line'),good=css('--good');
+  ctx.clearRect(0,0,W,cv.height);
+  if (layer('text')){ ctx.fillStyle=fg; ctx.font='600 13px IBM Plex Sans, sans-serif'; ctx.textAlign='left'; ctx.fillText('The four sizes to know. Each step along the ladder is 10 times bigger.', 30, 28); }
+  const ly=320, cards=[130,350,560,780], cw=180, top=48, ch=160;
+  KEY.forEach((k,i)=>{ const cx=cards[i], px=LX_(Math.log10(k.v));
+    ctx.strokeStyle=acc; ctx.lineWidth=1.5; ctx.setLineDash([5,4]); ctx.beginPath(); ctx.moveTo(cx,top+ch); ctx.lineTo(px,ly-12); ctx.stroke(); ctx.setLineDash([]); ctx.lineWidth=1; });
+  ladder(ly, true);
+  KEY.forEach((k,i)=>{ const cx=cards[i], px=LX_(Math.log10(k.v)), o=order(k.v);
+    ctx.fillStyle=acc; ctx.beginPath(); ctx.arc(px,ly,7,0,7); ctx.fill();
+    ctx.fillStyle=panel; ctx.strokeStyle=line; ctx.lineWidth=1.5; ctx.beginPath(); ctx.roundRect(cx-cw/2,top,cw,ch,10); ctx.fill(); ctx.stroke(); ctx.lineWidth=1;
+    ctx.textAlign='center'; ctx.font='46px system-ui, sans-serif'; ctx.fillStyle=fg; ctx.fillText(k.ic, cx, top+56);
+    ctx.font='600 15px IBM Plex Sans, sans-serif'; ctx.fillText(k.name, cx, top+86);
+    ctx.font='14px IBM Plex Sans, sans-serif'; ctx.fillStyle=muted; ctx.fillText('about '+k.std, cx, top+108);
+    ctx.font='700 16px IBM Plex Sans, sans-serif'; ctx.fillStyle=acc; ctx.fillText('order: '+pow(o)+' m', cx, top+136); });
+  if (layer('jumps')){ const a=LX_(-10), m=LX_(0), e=LX_(7);
+    arrowArc(a+6, m-4, 372, 26, '× 10¹⁰  (10 steps): a person is about 10¹⁰ times bigger than an atom', good);
+    arrowArc(m+6, e, 372, 26, '× 10⁷  (7 steps)', good);
+    ctx.fillStyle=muted; ctx.font='13px IBM Plex Sans, sans-serif'; ctx.textAlign='center';
+    ctx.fillText('A metre rule and a person are the same order of magnitude: 10⁰ m = 1 m.', W/2, 470); }
+}
+function drawExplore(){
   const W=cv.width,H=cv.height, fg=css('--fg'),muted=css('--muted'),line=css('--line'),acc=css('--accent');
   ctx.clearRect(0,0,W,H);
-  const e=+$('exp').value, x=10**e;
-  const lx=60, lw=W-120, ly=H-90;
-  const X=ee=>lx+(ee+10)/17*lw;
-  ctx.strokeStyle=line; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(lx,ly); ctx.lineTo(lx+lw,ly); ctx.stroke(); ctx.lineWidth=1;
-  ctx.font='11px IBM Plex Mono, monospace'; ctx.textAlign='center';
-  for (let ee=-10; ee<=7; ee++){ const xx=X(ee); ctx.strokeStyle=line; ctx.beginPath(); ctx.moveTo(xx,ly-6); ctx.lineTo(xx,ly+6); ctx.stroke();
-    ctx.fillStyle=muted; ctx.font='13px IBM Plex Sans, sans-serif'; ctx.fillText(pow(ee), xx, ly+24);
-    const p=PREFIX.find(q=>q[0]===ee); if (p && $('showPrefix').checked){ ctx.fillStyle=acc; ctx.font='600 13px IBM Plex Sans, sans-serif'; ctx.fillText(p[1]?`${p[1]} (${p[2]}m)`:'metre (m)', xx, ly+(ee===-2||ee===0?66:46)); } }
-  ctx.font='22px system-ui, sans-serif';
-  if (layer('objects')) OBJECTS.forEach(([s,name,ic],i)=>{ const xx=X(Math.log10(s)); const up= i%2? 40:70; ctx.globalAlpha=.55; ctx.fillText(ic, xx, ly-up); ctx.globalAlpha=1; ctx.strokeStyle=line; ctx.beginPath(); ctx.moveTo(xx,ly-up+6); ctx.lineTo(xx,ly-8); ctx.stroke(); });
-  const cx=X(e); ctx.strokeStyle=acc; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(cx,ly-110); ctx.lineTo(cx,ly); ctx.stroke(); ctx.lineWidth=1;
-  let best=OBJECTS[0]; OBJECTS.forEach(o=>{ if (Math.abs(Math.log10(o[0])-e)<Math.abs(Math.log10(best[0])-e)) best=o; });
+  const e=+$('exp').value, x=10**e, ly=H-100;
+  ladder(ly, false);
+  if ($('showPrefix').checked) PREFIX.forEach(p=>{ if (p[0]<LO||p[0]>HI) return; ctx.fillStyle=acc; ctx.font='600 13px IBM Plex Sans, sans-serif'; ctx.textAlign='center';
+    ctx.fillText(p[1]?`${p[1]} (${p[2]}m)`:'metre (m)', LX_(p[0]), ly+(p[0]===-2||p[0]===0?84:66)); });
+  OBJECTS.forEach(([s,name,ic,key],i)=>{ if (!key && !layer('objects')) return; const xx=LX_(Math.log10(s)); const up= i%2? 40:72;
+    ctx.globalAlpha=key?1:.5; ctx.font=(key?'26px':'22px')+' system-ui, sans-serif'; ctx.textAlign='center'; ctx.fillStyle=fg; ctx.fillText(ic, xx, ly-up);
+    ctx.globalAlpha=1; ctx.strokeStyle=key?acc:line; ctx.beginPath(); ctx.moveTo(xx,ly-up+6); ctx.lineTo(xx,ly-8); ctx.stroke(); });
+  const cx=LX_(e); ctx.strokeStyle=acc; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(cx,ly-110); ctx.lineTo(cx,ly); ctx.stroke(); ctx.lineWidth=1;
+  const pool=OBJECTS.filter(o=>o[3]||layer('objects'));
+  let best=pool[0]; pool.forEach(o=>{ if (Math.abs(Math.log10(o[0])-e)<Math.abs(Math.log10(best[0])-e)) best=o; });
   const near=Math.abs(Math.log10(best[0])-e)<0.5;
-  ctx.textAlign='center'; ctx.font='120px system-ui, sans-serif'; ctx.fillStyle=fg; ctx.globalAlpha=near?1:.35; ctx.fillText(best[2], W/2, 190); ctx.globalAlpha=1;
-  ctx.font='600 20px Bricolage Grotesque, sans-serif'; ctx.fillText(near? best[1] : 'nearest object: '+best[1], W/2, 240);
-  if (layer('size')){ ctx.font='14px IBM Plex Sans, sans-serif'; ctx.fillStyle=muted; ctx.fillText(`about ${fmtStd(best[0])}  ·  ${fmtPre(best[0])}`, W/2, 264); }
-  ctx.textAlign='left'; ctx.fillStyle=fg; ctx.font='600 13px IBM Plex Sans, sans-serif'; if (layer('text')) ctx.fillText('Each step to the right is 10 times bigger. The ladder covers 17 powers of ten, from an atom to the Earth.', 40, 30);
+  ctx.textAlign='center'; ctx.font='110px system-ui, sans-serif'; ctx.fillStyle=fg; ctx.globalAlpha=near?1:.35; ctx.fillText(best[2], W/2, 170); ctx.globalAlpha=1;
+  ctx.font='600 20px Bricolage Grotesque, sans-serif'; ctx.fillText(near? best[1] : 'nearest object: '+best[1], W/2, 214);
+  if (layer('size')){ ctx.font='14px IBM Plex Sans, sans-serif'; ctx.fillStyle=muted; ctx.fillText(`about ${fmtStd(best[0])}  ·  ${fmtPre(best[0])}  ·  order of magnitude ${pow(order(best[0]))} m`, W/2, 238); }
+  ctx.textAlign='left'; ctx.fillStyle=fg; ctx.font='600 13px IBM Plex Sans, sans-serif'; if (layer('text')) ctx.fillText('Slide along the ladder. The key four are bold; the others are faint. From an atom to the Earth is 17 steps of × 10.', 30, 28);
   $('expV').textContent=fmtPre(x); $('rStd').textContent=fmtStd(x); $('rPre').textContent=fmtPre(x);
 }
+// Predict: the key four first, then more objects. Values chosen well away from the halfway point between powers of ten.
+const P_KEY=[[1e-10,'the radius of an atom','⚛'],[1,'a metre rule','📏'],[1.7,'a person (height)','🧍'],[6.4e6,'the radius of the Earth','🌍']];
+const P_MORE=[[1e-9,'a small molecule','🧬'],[1e-7,'a virus','🦠'],[8e-6,'a red blood cell','🔴'],[1e-4,'the width of a hair','〰'],[2e-2,'a coin (diameter)','🪙'],[0.15,'a pencil','✏'],[12,'a bus','🚌'],[100,'a football field','🏟'],[1e4,'the height a plane flies at','✈']];
+const shuffle=a=>{ a=a.slice(); for (let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; };
+let pList=[], pIdx=0, pDone=false, pStars=0;
+function pReset(){ pList=shuffle(P_KEY).concat(shuffle(P_MORE)); pIdx=0; pStars=0; pNew(); }
+function pNew(){ pDone=false; $('guess').value=0; $('pfb').className='fb'; $('pfb').textContent='Where does it go? Set your guess (or click the ladder), then press Check.'; pPanel(); }
+function pPanel(){ $('guessV').textContent=pow(+$('guess').value)+' m'; $('pRound').textContent=`${pIdx+1} of ${pList.length}`; $('pScore').textContent='★ '+pStars; $('nextObj').disabled=!pDone || pIdx>=pList.length-1; $('lockIn').disabled=pDone; }
+function pCheck(){ if (pDone) return; const [v,name]=pList[pIdx], g=+$('guess').value, o=order(v), off=Math.abs(g-o); pDone=true;
+  const st=off===0?2:off===1?1:0; pStars+=st;
+  const el=$('pfb'); el.className='fb '+(off<=1?'ok':'bad');
+  el.innerHTML=(off===0?'<b>Spot on! ★★</b> ':off===1?'<b>Close: one step out. ★</b> ':`<b>${off} steps out</b> (${pow(off)} times too ${g>o?'big':'small'}). `)+`${name[0].toUpperCase()+name.slice(1)} is about ${fmtStd(v).replace('1.0 × ','1 × ')}, so its order of magnitude is ${pow(o)} m.`+(pIdx>=pList.length-1?` <b>All done: ★ ${pStars} out of ${2*pList.length}.</b>`:'');
+  pPanel(); draw(); }
+function drawPredict(){
+  const W=cv.width, fg=css('--fg'),muted=css('--muted'),acc=css('--accent'),good=css('--good'),hot=css('--hot');
+  ctx.clearRect(0,0,W,cv.height);
+  const [v,name,ic]=pList[pIdx], g=+$('guess').value, o=order(v), ly=330;
+  ctx.textAlign='center'; ctx.fillStyle=fg; ctx.font='76px system-ui, sans-serif'; ctx.fillText(ic, W/2, 112);
+  ctx.font='600 21px Bricolage Grotesque, sans-serif'; ctx.fillText(`Where does ${name} go on the ladder?`, W/2, 160);
+  ctx.font='14px IBM Plex Sans, sans-serif'; ctx.fillStyle=muted; ctx.fillText(pDone?'':'Click the ladder at its order of magnitude, or use the My guess slider. Then press Check.', W/2, 186);
+  if (layer('text')){ ctx.textAlign='left'; ctx.fillStyle=fg; ctx.font='600 13px IBM Plex Sans, sans-serif'; ctx.fillText('Predict first, then check. Two stars for spot on, one star for one step out.', 30, 28); }
+  ladder(ly, true);
+  // the four sizes already known, as faint reminders after the first round
+  const gx=LX_(g); ctx.fillStyle=acc; ctx.beginPath(); ctx.moveTo(gx,ly-12); ctx.lineTo(gx-11,ly-34); ctx.lineTo(gx+11,ly-34); ctx.closePath(); ctx.fill();
+  ctx.font='600 14px IBM Plex Sans, sans-serif'; ctx.textAlign='center'; ctx.fillText('my guess '+pow(g)+' m', gx, ly-42);
+  if (pDone){ const ax=LX_(Math.log10(v)), ox=LX_(o), col=g===o?good:Math.abs(g-o)===1?good:hot;
+    ctx.fillStyle=good; ctx.beginPath(); ctx.arc(ax,ly,8,0,7); ctx.fill();
+    ctx.font='34px system-ui, sans-serif'; ctx.fillStyle=fg; ctx.fillText(ic, ax, ly+82);
+    ctx.font='600 14px IBM Plex Sans, sans-serif'; ctx.fillStyle=good; ctx.fillText('answer: about '+fmtStd(v).replace('1.0 × ','1 × ')+' → '+pow(o)+' m', Math.max(170,Math.min(W-170,ax)), ly+108);
+    if (g!==o){ const y=ly-70; ctx.strokeStyle=col; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(gx,y); ctx.lineTo(ox,y); ctx.stroke(); ctx.lineWidth=1;
+      [gx,ox].forEach(x=>{ ctx.beginPath(); ctx.moveTo(x,y-6); ctx.lineTo(x,y+6); ctx.stroke(); });
+      ctx.fillStyle=col; ctx.font='600 13px IBM Plex Sans, sans-serif'; ctx.fillText(Math.abs(g-o)+(Math.abs(g-o)===1?' step':' steps'), (gx+ox)/2, y-8); } }
+}
+function drawScale(){ if (view==='key') drawKey(); else if (view==='explore') drawExplore(); else drawPredict(); }
 
 // ---------- Read the scale ----------
 const TOOLS={
-  rule:{unit:'cm', prec:'0.1 cm', range:'0–100 cm', step:0.1, dp:1},
-  vern:{unit:'cm', prec:'0.01 cm', range:'0–15 cm', step:0.01, dp:2}};
+  rule:{unit:'cm', prec:'0.1 cm', range:'0–100 cm', step:0.1, dp:1}};
 const INK='#1d2430', STEEL='#cfd6de', STEEL2='#e6eaef', WOOD='#f3e3b3', OBJ='#8fc1a0';
-let tool='rule', val={}, revealed=false;
+const tool='rule'; let val={}, revealed=false;
 const ri=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
 function newObj(){
   val.rule=ri(30,140)/10;                                   // cm, to the nearest mm
-  val.vern=(ri(10,59)*10+ri(1,9))/100;                      // cm: main scale mm + vernier line 1–9
   revealed=false; $('ans').value=''; $('rfb').className='fb'; $('rfb').textContent='Read the magnified scale, type your reading and press Check.'; }
 const fmtV=()=>val[tool].toFixed(TOOLS[tool].dp)+' '+TOOLS[tool].unit;
 function tick(x,y1,y2,w){ ctx.lineWidth=w||1; ctx.beginPath(); ctx.moveTo(x,y1); ctx.lineTo(x,y2); ctx.stroke(); ctx.lineWidth=1; }
@@ -169,36 +260,6 @@ function drawRead(){
           txt(`The tip lines up with the mark ${Math.round(v*10)%10} mm after ${Math.floor(v+1e-9)} cm.`, Z.x+20, 440, '14px '+B, fg);
           txt(`Reading = ${v.toFixed(1)} cm  (to the nearest 0.1 cm, the smallest division)`, Z.x+20, 466, '600 14px '+B, acc); } }); }
   }
-  else if (tool==='vern'){
-    if (layer('text')) txt('Vernier calipers holding a small block. Read the main scale, then add the vernier. Precision 0.01 cm (0.1 mm).', 30, 30, '600 13px '+B, fg);
-    const vi=Math.round(v*100), M=Math.floor(vi/10), k=vi%10, vmm=vi/10;     // M in mm, k = vernier line
-    const x0=130, pc=58, X=mm=>x0+mm/10*pc, xs=X(vmm);
-    // beam with main scale
-    ctx.fillStyle=STEEL; ctx.strokeStyle=INK; ctx.fillRect(100,100,710,30); ctx.strokeRect(100,100,710,30);
-    for (let mm=0; mm<=115; mm++) tick(X(mm),130,130-(mm%10===0?10:mm%5===0?7:4));
-    for (let c=0;c<=11;c++) txt(String(c), X(c*10), 116, '13px '+B, INK, 'center');
-    // fixed jaw (inner face at 0) and sliding jaw (inner face at the vernier 0)
-    ctx.fillStyle=STEEL; ctx.beginPath(); ctx.moveTo(100,100); ctx.lineTo(x0,100); ctx.lineTo(x0,212); ctx.lineTo(112,212); ctx.lineTo(100,130); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(x0-12,100); ctx.lineTo(x0-12,74); ctx.lineTo(x0,74); ctx.lineTo(x0,100); ctx.fill(); ctx.stroke();
-    ctx.fillStyle=STEEL2; ctx.beginPath(); ctx.moveTo(xs,152); ctx.lineTo(xs,212); ctx.lineTo(xs+18,212); ctx.lineTo(xs+30,152); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillRect(xs,128,0.9*pc+22,24); ctx.strokeRect(xs,128,0.9*pc+22,24);
-    for (let j=0;j<=10;j++) tick(xs+j*0.09*pc,128,128+(j%5===0?9:5));
-    ctx.beginPath(); ctx.moveTo(xs,100); ctx.lineTo(xs,74); ctx.lineTo(xs+12,74); ctx.lineTo(xs+12,100); ctx.fill(); ctx.stroke();
-    ctx.fillStyle=OBJ; ctx.fillRect(x0,166,xs-x0,40); ctx.strokeRect(x0,166,xs-x0,40);
-    if (zoom) zoomLink(X(vmm-5),94,X(vmm+13.5),158,Z,acc);
-    if (names){ txt('object', (x0+xs)/2, 191, '13px '+B, INK, 'center'); tag('main scale', 790, 92, 'right'); tag('vernier scale', X(vmm+13.5)+8, 147, 'left'); tag('jaws', 94, 190, 'right'); }
-    if (zoom){
-      const ws=vmm-5, pm=40, ZX=mm=>Z.x+(mm-ws)*pm;
-      inZoom(()=>{ ctx.fillStyle=STEEL; ctx.fillRect(Z.x,262,Z.w,70); ctx.strokeStyle=INK; ctx.strokeRect(Z.x-2,262,Z.w+4,70);
-        for (let mm=Math.max(0,Math.floor(ws)); mm<=ws+20; mm++){ const hl=revealed&&(mm===M||mm===M+k); ctx.strokeStyle=hl?(mm===M?acc:good):INK; tick(ZX(mm),332,332-(mm%10===0?34:mm%5===0?24:16),hl?3:(mm%10===0?2:1.2)); if (mm%10===0 && ZX(mm)>Z.x+16 && ZX(mm)<Z.x+Z.w-16) txt(String(mm/10), ZX(mm), 288, '700 18px '+B, INK, 'center'); }
-        ctx.fillStyle=STEEL2; ctx.fillRect(ZX(vmm)-30,332,9*pm+60,70); ctx.strokeStyle=INK; ctx.strokeRect(ZX(vmm)-30,332,9*pm+60,70);
-        for (let j=0;j<=10;j++){ const hl=revealed&&j===k; ctx.strokeStyle=hl?good:INK; tick(ZX(vmm+0.9*j),332,332+(j%5===0?30:20),hl?3:1.5); txt(String(j), ZX(vmm+0.9*j), 382, (hl?'700 ':'')+'14px '+B, hl?good:INK, 'center'); }
-        if (names){ txt('main scale (cm)', Z.x+Z.w-12, 250, '600 13px '+B, muted, 'right'); txt('vernier scale', ZX(vmm)-40, 372, '600 13px '+B, muted, 'right'); }
-        if (revealed){ const mc=(M/10).toFixed(1);
-          txt(`1. The vernier 0 is just past ${mc} cm on the main scale (blue mark): main scale reading = ${mc} cm.`, Z.x+20, 424, '14px '+B, fg);
-          txt(`2. Vernier line ${k} lines up best with a main scale mark (green): add ${k} × 0.01 cm = ${(k/100).toFixed(2)} cm.`, Z.x+20, 448, '14px '+B, fg);
-          txt(`3. Reading = ${mc} + ${(k/100).toFixed(2)} = ${v.toFixed(2)} cm`, Z.x+20, 474, '600 14px '+B, acc); } }); }
-  }
   const t=TOOLS[tool]; $('rPrec').textContent=t.prec; $('rRange').textContent=t.range; $('ansU').textContent=t.unit;
 }
 function check(){ const x=parseFloat(String($('ans').value).replace(',','.')), v=val[tool], t=TOOLS[tool], el=$('rfb');
@@ -206,10 +267,6 @@ function check(){ const x=parseFloat(String($('ans').value).replace(',','.')), v
   if (Math.abs(x-v)<t.step/2+1e-9){ revealed=true; el.className='fb ok'; el.innerHTML=`<b>Correct: ${fmtV()}.</b> The working is on the magnified view. Press New object to try another.`; draw(); return; }
   let h='Look again at the magnified view.';
   if (tool==='rule'){ if (Math.abs(x-v*10)<0.6) h='That looks like millimetres. Give the reading in cm (10 mm = 1 cm).'; else if (Math.abs(x-v)<0.35) h='Close. Count the small 1 mm marks after the last whole cm.'; }
-  else if (tool==='vern'){ const vi=Math.round(v*100), mc=Math.floor(vi/10)/10;
-    if (Math.abs(x-mc)<1e-6) h='That is the main scale reading only. Now find the vernier line that lines up best and add it in 0.01 cm.';
-    else if (Math.abs(x-v*10)<0.06) h='That looks like millimetres. The box wants cm.';
-    else if (Math.abs(x-v)<0.1) h='Check the main scale first (the mark just before the vernier 0), then which vernier line lines up best.'; }
   el.className='fb bad'; el.innerHTML=`<b>Not yet.</b> ${h} Try again, or press Show me how.`; }
 
 // ---------- Which instrument ----------
@@ -262,20 +319,31 @@ function drawInst(){
 
 function draw(){ if (mode==='scale') drawScale(); else if (mode==='read') drawRead(); else drawInst(); }
 const NOTES={
-  scale:'<b>What to notice.</b> A prefix is a power of ten with a name: 1 km = 10<sup>3</sup> m, 1 mm = 10<sup>-3</sup> m, 1 μm = 10<sup>-6</sup> m, 1 nm = 10<sup>-9</sup> m. Moving the slider by one step multiplies the size by 10.',
-  read:'<b>What to notice.</b> Every instrument has a smallest division: its <b>precision</b>. Metre rule 0.1 cm, vernier calipers 0.01 cm. On the calipers, read the main scale first, then add the vernier line that lines up best. Always write the unit.',
+  scale:'',
+  read:'<b>What to notice.</b> Every instrument has a smallest division: its <b>precision</b>. A metre rule reads to 1 mm = 0.1 cm, so a reading in cm has one decimal place, for example 7.3 cm. Look straight down at the mark and always write the unit.',
   inst:'<b>What to notice.</b> Two things decide the instrument: the reading must be inside its <b>range</b>, and its smallest division should be small compared with the reading (its <b>precision</b>). A metre rule can reach a coin, but 1 mm on a 2 mm coin is half the reading.'};
-function notice(){ $('notice').innerHTML=NOTES[mode]; }
+const VNOTES={
+  key:'<b>What to notice.</b> The order of magnitude is the power of ten nearest to the size. An atom is about 10<sup>-10</sup> m, a metre rule and a person about 10<sup>0</sup> m = 1 m, the Earth about 10<sup>7</sup> m. (6.4 × 10<sup>6</sup> m is nearer 10<sup>7</sup> than 10<sup>6</sup> on the ladder.)',
+  explore:'<b>What to notice.</b> A prefix is a power of ten with a name: 1 km = 10<sup>3</sup> m, 1 mm = 10<sup>-3</sup> m, 1 μm = 10<sup>-6</sup> m, 1 nm = 10<sup>-9</sup> m. Moving the slider by one step multiplies the size by 10.',
+  predict:'<b>What to notice.</b> One step on the ladder is 10 times. A guess that is 2 steps out is 100 times too big or too small. Start from a size you know (1 m, about your height) and count the steps.'};
+function notice(){ $('notice').innerHTML= mode==='scale'? VNOTES[view] : NOTES[mode]; }
 $('modeSeg').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; mode=b.dataset.v; [...$('modeSeg').children].forEach(x=>x.setAttribute('aria-pressed',x===b)); $('scaleCtl').classList.toggle('hide',mode!=='scale'); $('readCtl').classList.toggle('hide',mode!=='read'); $('instCtl').classList.toggle('hide',mode!=='inst'); notice(); draw(); });
-$('tool').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; tool=b.dataset.v; [...$('tool').children].forEach(x=>x.setAttribute('aria-pressed',x===b)); revealed=false; $('ans').value=''; $('rfb').className='fb'; $('rfb').textContent='Read the magnified scale, type your reading and press Check.'; draw(); });
 $('check').addEventListener('click',check);
 $('ans').addEventListener('keydown',e=>{ if (e.key==='Enter') check(); });
 $('how').addEventListener('click',()=>{ revealed=true; $('rfb').className='fb'; $('rfb').textContent='The working is on the magnified view. Press New object and try one on your own.'; draw(); });
 $('newObj').addEventListener('click',()=>{ newObj(); draw(); });
 $('exp').addEventListener('input',draw); $('showPrefix').addEventListener('change',draw);
+$('viewSeg').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; view=b.dataset.v; [...$('viewSeg').children].forEach(x=>x.setAttribute('aria-pressed',x===b));
+  $('keyCtl').classList.toggle('hide',view!=='key'); $('exploreCtl').classList.toggle('hide',view!=='explore'); $('predictCtl').classList.toggle('hide',view!=='predict'); notice(); draw(); });
+$('guess').addEventListener('input',()=>{ if (pDone) return; pPanel(); draw(); });
+$('lockIn').addEventListener('click',pCheck);
+$('nextObj').addEventListener('click',()=>{ if (pIdx<pList.length-1){ pIdx++; pNew(); draw(); } });
+$('restart').addEventListener('click',()=>{ pReset(); draw(); });
+cv.addEventListener('click',e=>{ if (mode!=='scale'||view!=='predict'||pDone) return; const r=cv.getBoundingClientRect(), x=(e.clientX-r.left)*cv.width/r.width;
+  const g=Math.max(LO,Math.min(HI,Math.round(LO+(x-LX)/LW*(HI-LO)))); $('guess').value=g; pPanel(); draw(); });
 TASKS.forEach((t,i)=>{ const o=document.createElement('option'); o.value=i; o.textContent=t.name; $('task').appendChild(o); });
 $('task').addEventListener('change',()=>{ pick=null; fillInst(); $('fb').className='fb'; $('fb').textContent='Choose an instrument to check its range and precision.'; draw(); });
 window.addEventListener('simlayers', draw);
-newObj(); fillInst(); notice(); draw();
+newObj(); pReset(); fillInst(); notice(); draw();
 })();
 </script>
