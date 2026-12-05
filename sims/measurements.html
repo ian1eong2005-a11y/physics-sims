@@ -38,8 +38,8 @@
     <div id="readCtl" class="hide" style="display:flex;flex-direction:column;gap:14px">
       <div class="ctl">
         <span class="lbl">Instrument</span>
-        <div class="seg three" id="tool">
-          <button data-v="rule" aria-pressed="true">metre rule</button><button data-v="vern" aria-pressed="false">vernier calipers</button><button data-v="micro" aria-pressed="false">micrometer</button>
+        <div class="seg" id="tool">
+          <button data-v="rule" aria-pressed="true">metre rule</button><button data-v="vern" aria-pressed="false">vernier calipers</button>
         </div>
       </div>
       <div class="read" data-layer="readout">
@@ -77,7 +77,7 @@ window.SIM_LAYERS=[
   {id:'size',label:'Size of the object (standard form and prefix)',modes:['scale'],simple:['scale']},
   {id:'readout',label:'Readout box',modes:['scale','read']},
   {id:'zoom',label:'Magnified view of the scale',modes:['read'],simple:['read']},
-  {id:'names',label:'Names of the parts (jaws, sleeve, thimble…)',modes:['read']},
+  {id:'names',label:'Names of the parts (scales, jaws…)',modes:['read']},
   {id:'labels',label:'"% of reading" and "out of range" labels',modes:['inst'],simple:['inst']},
   {id:'fb',label:'Feedback box',modes:['inst'],simple:['inst']},
   {id:'text',label:'Explanation at the top'},
@@ -125,15 +125,13 @@ function drawScale(){
 // ---------- Read the scale ----------
 const TOOLS={
   rule:{unit:'cm', prec:'0.1 cm', range:'0–100 cm', step:0.1, dp:1},
-  vern:{unit:'cm', prec:'0.01 cm', range:'0–15 cm', step:0.01, dp:2},
-  micro:{unit:'mm', prec:'0.01 mm', range:'0–25 mm', step:0.01, dp:2}};
+  vern:{unit:'cm', prec:'0.01 cm', range:'0–15 cm', step:0.01, dp:2}};
 const INK='#1d2430', STEEL='#cfd6de', STEEL2='#e6eaef', WOOD='#f3e3b3', OBJ='#8fc1a0';
 let tool='rule', val={}, revealed=false;
 const ri=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
 function newObj(){
   val.rule=ri(30,140)/10;                                   // cm, to the nearest mm
   val.vern=(ri(10,59)*10+ri(1,9))/100;                      // cm: main scale mm + vernier line 1–9
-  val.micro=(ri(1,9)*100+(Math.random()<.5?50:0)+ri(8,44))/100; // mm: whole mm, maybe a half, thimble 8–44 (never right at a sleeve mark)
   revealed=false; $('ans').value=''; $('rfb').className='fb'; $('rfb').textContent='Read the magnified scale, type your reading and press Check.'; }
 const fmtV=()=>val[tool].toFixed(TOOLS[tool].dp)+' '+TOOLS[tool].unit;
 function tick(x,y1,y2,w){ ctx.lineWidth=w||1; ctx.beginPath(); ctx.moveTo(x,y1); ctx.lineTo(x,y2); ctx.stroke(); ctx.lineWidth=1; }
@@ -201,36 +199,6 @@ function drawRead(){
           txt(`2. Vernier line ${k} lines up best with a main scale mark (green): add ${k} × 0.01 cm = ${(k/100).toFixed(2)} cm.`, Z.x+20, 448, '14px '+B, fg);
           txt(`3. Reading = ${mc} + ${(k/100).toFixed(2)} = ${v.toFixed(2)} cm`, Z.x+20, 474, '600 14px '+B, acc); } }); }
   }
-  else {
-    if (layer('text')) txt('A micrometer screw gauge holding a thin block. Read the sleeve, then add the thimble. Precision 0.01 mm.', 30, 30, '600 13px '+B, fg);
-    const di=Math.round(v*100), whole=Math.floor(di/100), half=(di%100)>=50, T=di%50, sleeve=whole+(half?0.5:0);
-    const pm=12, xa=200, xg=xa+v*pm, te=460+v*pm, cy=128;
-    ctx.strokeStyle='#7d8794'; ctx.lineWidth=22; ctx.lineCap='round'; ctx.beginPath(); ctx.moveTo(186,150); ctx.lineTo(186,196); ctx.lineTo(430,196); ctx.lineTo(430,150); ctx.stroke(); ctx.lineWidth=1; ctx.lineCap='butt';
-    ctx.strokeStyle=INK; ctx.fillStyle=STEEL; ctx.fillRect(170,108,xa-170,40); ctx.strokeRect(170,108,xa-170,40);
-    ctx.fillRect(xg,118,440-xg,20); ctx.strokeRect(xg,118,440-xg,20);
-    ctx.fillStyle=OBJ; ctx.fillRect(xa,cy-17,xg-xa,34); ctx.strokeRect(xa,cy-17,xg-xa,34);
-    ctx.fillStyle=STEEL2; ctx.fillRect(420,112,te-420,32); ctx.strokeRect(420,112,te-420,32); tick(420,cy,cy); ctx.beginPath(); ctx.moveTo(420,cy); ctx.lineTo(te,cy); ctx.stroke();
-    for (let m=0;m<=v;m+=0.5) tick(460+m*pm, cy, cy+(m%1?4:-6));
-    ctx.fillStyle=STEEL; ctx.fillRect(te,102,130,52); ctx.strokeRect(te,102,130,52); ctx.fillRect(te+130,110,34,36); ctx.strokeRect(te+130,110,34,36);
-    for (let j=1;j<8;j++) tick(te+130+j*4.25,110,146);
-    if (zoom) zoomLink(te-6*pm,96,te+40,160,Z,acc);
-    if (names){ tag('anvil', 185, 98); tag('spindle', (xg+420)/2, 110); tag('block', (xa+xg)/2, 168); tag('sleeve', 424, 172, 'left'); tag('thimble', te+100, 94); tag('frame', 300, 224); }
-    if (zoom){
-      const pz=80, Xe=Z.x+470, ZX=m=>Xe-(v-m)*pz, ty=350;
-      inZoom(()=>{ const sx=Math.max(Z.x,ZX(-0.6)); ctx.fillStyle=STEEL2; ctx.fillRect(sx,318,Xe-sx,64); ctx.strokeStyle=INK; ctx.strokeRect(sx,318,Xe-sx+2,64);
-        ctx.lineWidth=1.5; ctx.beginPath(); ctx.moveTo(sx,ty); ctx.lineTo(Xe,ty); ctx.stroke(); ctx.lineWidth=1;
-        for (let h=Math.max(0,Math.ceil((v-6.2)*2)); h<=Math.floor(v*2); h++){ const m=h/2, x=ZX(m), isHalf=h%2===1, hl=revealed&&Math.abs(m-sleeve)<1e-9;
-          ctx.strokeStyle=hl?acc:INK; tick(x, ty, isHalf? ty+16 : ty-(m%5===0?28:20), hl?3:1.5);
-          if (!isHalf && m%5===0) txt(String(m), x, ty-34, '700 16px '+B, INK, 'center'); }
-        ctx.fillStyle=STEEL; ctx.fillRect(Xe,272,240,156); ctx.strokeStyle=INK; ctx.strokeRect(Xe,272,240,156);
-        ctx.fillStyle='rgba(0,0,0,.08)'; ctx.fillRect(Xe,272,10,156);
-        for (let j=-5;j<=5;j++){ const n=((T+j)%50+50)%50, y=ty-j*14, hl=revealed&&j===0; ctx.strokeStyle=hl?good:INK; ctx.lineWidth=hl?3:1.3; ctx.beginPath(); ctx.moveTo(Xe,y); ctx.lineTo(Xe+(n%5===0?30:18),y); ctx.stroke(); ctx.lineWidth=1;
-          if (n%5===0) txt(String(n), Xe+36, y+5, '700 14px '+B, INK); if (hl && n%5!==0) txt('← '+n, Xe+62, y+5, '700 14px '+B, good); }
-        if (names){ txt('sleeve (the long line along it is the datum line)', Math.max(Z.x+12,Math.min(sx,Xe-345)), 402, '600 13px '+B, muted); txt('thimble', Xe+150, ty+5, '600 13px '+B, INK); }
-        if (revealed){
-          txt(`1. Sleeve: the last mark showing is ${sleeve.toFixed(1)} mm${half?' (a half-mm mark below the line adds 0.5 mm)':''}.`, Z.x+20, 452, '14px '+B, fg);
-          txt(`2. Thimble: line ${T} is on the datum line, so add ${(T/100).toFixed(2)} mm.  Reading = ${sleeve.toFixed(1)} + ${(T/100).toFixed(2)} = ${v.toFixed(2)} mm`, Z.x+20, 476, '600 14px '+B, acc); } }); }
-  }
   const t=TOOLS[tool]; $('rPrec').textContent=t.prec; $('rRange').textContent=t.range; $('ansU').textContent=t.unit;
 }
 function check(){ const x=parseFloat(String($('ans').value).replace(',','.')), v=val[tool], t=TOOLS[tool], el=$('rfb');
@@ -242,11 +210,6 @@ function check(){ const x=parseFloat(String($('ans').value).replace(',','.')), v
     if (Math.abs(x-mc)<1e-6) h='That is the main scale reading only. Now find the vernier line that lines up best and add it in 0.01 cm.';
     else if (Math.abs(x-v*10)<0.06) h='That looks like millimetres. The box wants cm.';
     else if (Math.abs(x-v)<0.1) h='Check the main scale first (the mark just before the vernier 0), then which vernier line lines up best.'; }
-  else { const di=Math.round(v*100), half=(di%100)>=50, sl=Math.floor(di/50)/2;
-    if (half && Math.abs(x-(v-0.5))<0.005) h='You missed the half-millimetre mark below the datum line: it adds 0.5 mm.';
-    else if (!half && Math.abs(x-(v+0.5))<0.005) h='No half-mm mark shows after the last whole mm, so do not add 0.5 mm.';
-    else if (Math.abs(x-sl)<1e-6) h='That is the sleeve reading only. Add the thimble line that is on the datum line, in 0.01 mm.';
-    else if (Math.abs(x-v/10)<0.002) h='Micrometer readings are given in mm.'; }
   el.className='fb bad'; el.innerHTML=`<b>Not yet.</b> ${h} Try again, or press Show me how.`; }
 
 // ---------- Which instrument ----------
@@ -300,7 +263,7 @@ function drawInst(){
 function draw(){ if (mode==='scale') drawScale(); else if (mode==='read') drawRead(); else drawInst(); }
 const NOTES={
   scale:'<b>What to notice.</b> A prefix is a power of ten with a name: 1 km = 10<sup>3</sup> m, 1 mm = 10<sup>-3</sup> m, 1 μm = 10<sup>-6</sup> m, 1 nm = 10<sup>-9</sup> m. Moving the slider by one step multiplies the size by 10.',
-  read:'<b>What to notice.</b> Every instrument has a smallest division: its <b>precision</b>. Metre rule 0.1 cm, vernier calipers 0.01 cm, micrometer 0.01 mm. Read the main scale first, then add the fine scale (the vernier line that lines up, or the thimble line on the datum line). Always write the unit.',
+  read:'<b>What to notice.</b> Every instrument has a smallest division: its <b>precision</b>. Metre rule 0.1 cm, vernier calipers 0.01 cm. On the calipers, read the main scale first, then add the vernier line that lines up best. Always write the unit.',
   inst:'<b>What to notice.</b> Two things decide the instrument: the reading must be inside its <b>range</b>, and its smallest division should be small compared with the reading (its <b>precision</b>). A metre rule can reach a coin, but 1 mm on a 2 mm coin is half the reading.'};
 function notice(){ $('notice').innerHTML=NOTES[mode]; }
 $('modeSeg').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; mode=b.dataset.v; [...$('modeSeg').children].forEach(x=>x.setAttribute('aria-pressed',x===b)); $('scaleCtl').classList.toggle('hide',mode!=='scale'); $('readCtl').classList.toggle('hide',mode!=='read'); $('instCtl').classList.toggle('hide',mode!=='inst'); notice(); draw(); });
